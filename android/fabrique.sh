@@ -9,6 +9,7 @@ prend apktool.jar $G/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.
 prend signer.jar $G/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar e1299fd6fcf4da527dd53735b56127e8ea922a321128123b9c32d619bba1d835
 prend d2j.zip $G/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip ee7c45eb3c1d2474a6145d8d447e651a736a22d9664b6d3d3be5a5a817dda23a
 unzip -joq outils/d2j.zip '*/lib/dx-30.0.2.jar' -d outils
+(cd ../web && python3 assemble.py)
 rm -rf out; mkdir -p out/stubs out/classes; cp -r projet out/projet; mkdir -p out/projet/assets/www; cp -r ../web/index.html ../web/f out/projet/assets/www/
 javac -nowarn -Xlint:-options --release 8 -d out/stubs $(find stubs -name '*.java')
 javac -nowarn -Xlint:-options --release 8 -cp out/stubs -d out/classes $(find src -name '*.java')

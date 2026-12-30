@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Le Juke</title>
+<meta name="claude:search" content="Jukebox pour tablette en français. Les invités cherchent et suggèrent des musiques et votent ; l'admin gère priorités, morceaux et artistes interdits, playlists et créneaux horaires. Look sombre et éditorial, bleu nuit façon studio photo, grands titres Bodoni et pochettes en grille.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d14">
+<style>
+@font-face{font-family:Didone;src:url(f/bodoni-normal.woff2);font-display:block}
+@font-face{font-family:Didone;src:url(f/bodoni-italic.woff2);font-style:italic;font-display:block}
+@font-face{font-family:Instrument;src:url(f/instrument.woff2);font-weight:400 700}
+:root{color-scheme:dark;--fond:#0a0d14;--plan:#141925;--trait:#2b3242;--encre:#f4f5f7;--doux:#a3abba;--rouge:#e02440;--vite:.22s;--c:cubic-bezier(.22,.8,.24,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.5 Instrument,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+h1,h2,.did{font-family:Didone,"Bodoni 72",Didot,serif;font-weight:400;line-height:1;margin:0}
+h2{font-size:38px}h3{font-size:18px;font-weight:600;margin:0}p{margin:0}
+button,.b{font:500 16px/1.2 Instrument,system-ui,sans-serif;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.b{display:inline-flex;align-items:center;justify-content:center;padding:0 22px;min-height:54px;border-radius:4px;border:1px solid var(--trait);transition:background var(--vite),border-color var(--vite),transform var(--vite)}
+.b:active{transform:scale(.98)}.b.y{background:var(--encre);color:var(--fond);border-color:var(--encre)}.b.r{border-color:var(--rouge);color:#ff8093}
+.b.s{min-height:46px;padding:0 15px;font-size:15px}
+:focus-visible{outline:2px solid var(--encre);outline-offset:3px}
+input,select{font:16px Instrument,sans-serif;color:var(--encre);background:var(--fond);border:1px solid var(--trait);border-radius:4px;height:54px;padding:0 16px;width:100%;user-select:text;-webkit-user-select:text}
+input::placeholder{color:var(--doux)}
+input[type=checkbox]{appearance:none;position:relative;width:46px;height:28px;padding:0;border:0;border-radius:14px;background:var(--trait);transition:background .25s;flex:none}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--encre);transition:transform .25s var(--c)}
+input[type=checkbox]:checked{background:var(--rouge)}input[type=checkbox]:checked::after{transform:translateX(18px)}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cv{position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;object-fit:cover;overflow:hidden;font:italic 400 64px/1 Didone,serif;color:#fffd;container-type:inline-size;background:var(--plan)}
+.cv em{font-size:62cqw}
+.row .cv{width:54px;flex:none}
+.bar{height:3px;background:var(--trait);overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--encre)}
+.rond{width:52px;height:52px;border-radius:50%;background:var(--plan);display:grid;place-items:center;flex:none}.rond:active{background:var(--trait)}
+[hidden]{display:none!important}
+#toast{position:fixed;inset:auto auto 32px 50%;transform:translateX(-50%);margin:0;border:0;background:var(--encre);color:var(--fond);padding:14px 22px;border-radius:4px;font-weight:500;max-width:90vw;width:max-content;text-align:center}
+@keyframes pose{from{opacity:0;transform:scale(1.06)}}@keyframes monte{from{opacity:0;translate:0 14px}}@keyframes ouvre{from{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
+</style></head><body>
+

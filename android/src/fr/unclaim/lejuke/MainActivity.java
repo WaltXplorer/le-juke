@@ -1,6 +1,8 @@
 package fr.unclaim.lejuke;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -55,13 +57,20 @@ public class MainActivity extends Activity {
         String url = "https://" + HOTE + "/index.html";
         Uri d = i == null ? null : i.getData();
         if (d != null && "lejuke".equals(d.getScheme()) && d.getEncodedQuery() != null) url += "?" + d.getEncodedQuery();
+        else if (partage(i) != null) url += "?partage=" + Uri.encode(partage(i));
         web.loadUrl(url);
+    }
+
+    /** Texte reçu par le menu Partager de Deezer ou Spotify. */
+    static String partage(Intent i) {
+        return i != null && "android.intent.action.SEND".equals(i.getAction()) ? i.getStringExtra("android.intent.extra.TEXT") : null;
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
-        if (i.getData() != null) charger(i);
+        if (partage(i) != null) web.evaluateJavascript("partage(" + JSONObject.quote(partage(i)) + ")", null);
+        else if (i.getData() != null) charger(i);
     }
 
     @Override public void onWindowFocusChanged(boolean f) {
@@ -97,6 +106,25 @@ public class MainActivity extends Activity {
     /** Fonctions appelées par l'interface sous le nom « Natif ». */
     class Pont {
         @JavascriptInterface public boolean ouvrir(String u) { return u.startsWith("https://") && dehors(Uri.parse(u)); }
+
+        @JavascriptInterface public void copie(final String texte) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { ((ClipboardManager) getSystemService("clipboard")).setPrimaryClip(ClipData.newPlainText("Le Juke", texte)); }
+            });
+        }
+
+        /** Suit un lien court et répond à l'interface avec l'adresse de la playlist, ou rien. */
+        @JavascriptInterface public void suivre(final String lien, final String id) {
+            if (!id.matches("[a-z0-9]+")) return;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    final String r = Liens.playlist(lien);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { web.evaluateJavascript("rep('" + id + "'," + JSONObject.quote(r) + ")", null); }
+                    });
+                }
+            }).start();
+        }
 
         /** Réveille l'appli Spotify, puis tente de revenir au premier plan. */
         @JavascriptInterface public boolean spotify() {
