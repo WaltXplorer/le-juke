@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Le Juke</title>
+<meta name="claude:search" content="Jukebox pour tablette en français. Les invités cherchent et suggèrent des musiques et votent ; l'admin gère priorités, morceaux et artistes interdits, playlists et créneaux horaires. Look sombre et éditorial, bleu nuit façon studio photo, grands titres Bodoni et pochettes en grille.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d14">
+<style>
+@font-face{font-family:Didone;src:url(f/bodoni-normal.woff2);font-display:block}
+@font-face{font-family:Didone;src:url(f/bodoni-italic.woff2);font-style:italic;font-display:block}
+@font-face{font-family:Instrument;src:url(f/instrument.woff2);font-weight:400 700}
+:root{color-scheme:dark;--fond:#0a0d14;--plan:#141925;--trait:#2b3242;--encre:#f4f5f7;--doux:#a3abba;--rouge:#e02440;--vite:.22s;--c:cubic-bezier(.22,.8,.24,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.5 Instrument,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+h1,h2,.did{font-family:Didone,"Bodoni 72",Didot,serif;font-weight:400;line-height:1;margin:0}
+h2{font-size:38px}h3{font-size:18px;font-weight:600;margin:0}p{margin:0}
+button,.b{font:500 16px/1.2 Instrument,system-ui,sans-serif;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.b{display:inline-flex;align-items:center;justify-content:center;padding:0 22px;min-height:54px;border-radius:4px;border:1px solid var(--trait);transition:background var(--vite),border-color var(--vite),transform var(--vite)}
+.b:active{transform:scale(.98)}.b.y{background:var(--encre);color:var(--fond);border-color:var(--encre)}.b.r{border-color:var(--rouge);color:#ff8093}
+.b.s{min-height:46px;padding:0 15px;font-size:15px}
+:focus-visible{outline:2px solid var(--encre);outline-offset:3px}
+input,select{font:16px Instrument,sans-serif;color:var(--encre);background:var(--fond);border:1px solid var(--trait);border-radius:4px;height:54px;padding:0 16px;width:100%;user-select:text;-webkit-user-select:text}
+input::placeholder{color:var(--doux)}
+input[type=checkbox]{appearance:none;position:relative;width:46px;height:28px;padding:0;border:0;border-radius:14px;background:var(--trait);transition:background .25s;flex:none}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--encre);transition:transform .25s var(--c)}
+input[type=checkbox]:checked{background:var(--rouge)}input[type=checkbox]:checked::after{transform:translateX(18px)}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cv{position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;object-fit:cover;overflow:hidden;font:italic 400 64px/1 Didone,serif;color:#fffd;container-type:inline-size;background:var(--plan)}
+.cv em{font-size:62cqw}
+.row .cv{width:54px;flex:none}
+.bar{height:3px;background:var(--trait);overflow:hidden}.bar i{display:block;width:0;height:100%;background:var(--encre)}
+.rond{width:52px;height:52px;border-radius:50%;background:var(--plan);display:grid;place-items:center;flex:none}.rond:active{background:var(--trait)}
+[hidden]{display:none!important}
+#toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:var(--encre);color:var(--fond);padding:14px 22px;border-radius:4px;font-weight:500;z-index:9;max-width:90vw;text-align:center;animation:monte .35s var(--c)}
+@keyframes pose{from{opacity:0;transform:scale(1.06)}}@keyframes monte{from{opacity:0;translate:0 14px}}@keyframes ouvre{from{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
+</style></head><body>
+
+<style>
+#guest{height:100%;display:grid;grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+#left{padding:32px;display:flex;flex-direction:column;gap:18px;overflow:auto;scrollbar-width:none;background:radial-gradient(95% 60% at 50% 30%,#39445c 0,#1a2130 50%,transparent 100%),var(--fond)}
+#now{text-align:center}
+#now .cv{width:min(100%,44vh);margin:0 auto 24px;box-shadow:0 24px 80px rgba(0,0,0,.55);animation:ouvre .7s var(--c) both}
+#now h1{font-size:clamp(36px,4.6vw,62px);letter-spacing:-.02em;text-wrap:balance;animation:monte .7s var(--c) both .1s}
+#now .ar{font-size:19px;margin-top:8px;animation:monte .7s var(--c) both .18s}#now .par{color:var(--doux)}
+#now+.bar{flex:none;width:min(100%,44vh);margin:0 auto}
+#mode{color:var(--doux);text-align:center;text-wrap:balance}#mode.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rouge);margin-right:9px;vertical-align:2px}
+#next ol{list-style:none;margin:6px 0 0;padding:0}
+#next li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--trait)}#next small{font-size:14px;color:var(--doux);flex:none;max-width:45%;line-height:24px}
+#right{padding:32px 32px 0;display:flex;flex-direction:column;gap:20px;overflow:hidden}
+#right header{display:flex;gap:16px;align-items:center;justify-content:space-between}
+#right header h2{font-size:clamp(36px,4.3vw,56px);font-style:italic;letter-spacing:-.02em}
+.find{display:flex;gap:10px}.find input{height:60px;font-size:18px;background:var(--plan)}.find #who{max-width:190px}
+#res{overflow:auto;scrollbar-width:none;flex:1;padding:2px 2px 90px;display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:22px 14px;align-content:start}
+#res>p,#res>h3{grid-column:1/-1;color:var(--doux);font-weight:400;font-size:16px}
+.strip{display:block;text-align:left;transition:transform var(--vite),opacity var(--vite);animation:monte .5s var(--c) both}
+.strip:active{transform:scale(.97)}.strip .t{font-size:17px;font-weight:600;margin-top:10px}.strip .a{color:var(--doux);font-weight:400;font-size:15px;margin-top:2px}
+.strip .al{font-size:14px;opacity:.75;margin:0}
+.strip .m{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:5px 9px;border-radius:3px;background:rgba(10,13,20,.8);font:500 13px/1.3 Instrument,sans-serif}
+.strip .p{position:relative;display:block}.strip.ok .m{background:var(--rouge);color:#fff}.strip.no{opacity:.4}
+#go{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;text-align:center;background:radial-gradient(70% 62% at 50% 36%,#39445c 0,#1a2130 48%,transparent 100%),var(--fond);padding-bottom:44px}
+#go .haut{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+#go h1{font-size:min(31cqw,62cqh);letter-spacing:-.045em;padding:.05em .07em .14em;background:linear-gradient(180deg,#fff 25%,#a4afc4 95%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:pose 1.1s var(--c) both}
+#go h1 i{letter-spacing:-.02em}
+#go .bas{width:min(100% - 48px,420px);margin:auto;display:grid;gap:14px;animation:monte .7s var(--c) both .25s}#go p{color:var(--doux);text-wrap:balance;margin-bottom:6px}#go p.g{color:var(--encre);font-size:19px;margin:0}
+@media(max-aspect-ratio:1/1){#guest{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}#left{padding:24px 24px 18px;gap:10px;overflow:hidden}#now{display:grid;grid-template-columns:auto 1fr;column-gap:22px;text-align:left;align-content:center}#now .cv{width:min(34vw,240px);margin:0;grid-row:1/9}#now h1{align-self:end;font-size:clamp(30px,6.5vw,58px)}#mode{text-align:left}#now+.bar{width:100%}#next li:nth-child(n+3){display:none}#right{padding:18px 24px 0}}
+@media(max-width:600px){#right header h2{font-size:32px}.find{flex-wrap:wrap}.find #who{max-width:none}#res{grid-template-columns:1fr 1fr}#next{display:none}}
+</style>
+<main id="guest">
+ <section id="left"><div id="now"></div><div class="bar"><i></i></div><p id="mode"></p><div id="next"></div></section>
+ <section id="right"><header><h2>Qu'est-ce qu'on écoute ?</h2><button class="rond" data-a="admin" aria-label="Admin"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="5.500" y="10.500" width="13" height="9.500" rx="2"/><path d="M8.500 10.500V7.800a3.500 3.500 0 0 1 7 0v2.700"/></svg></button></header>
+  <div class="find"><input id="q" type="search" placeholder="Un titre, un artiste" autocomplete="off" aria-label="Un titre, un artiste"><input id="who" placeholder="Ton prénom" maxlength="20" autocomplete="off" aria-label="Ton prénom"></div>
+  <div id="res"></div></section>
+</main>
+<div id="go" hidden><div class="haut"><h1>Le <i>Juke</i></h1></div><div class="bas"><p class="g">La musique de la soirée</p><p id="gotxt"></p><button class="b y" data-a="start">Lancer la musique</button><button class="b" data-a="admin">Régler la soirée</button></div></div>
+
+<style>
+#admin{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#pbar{padding:16px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:radial-gradient(70% 180% at 20% 0,#2b3448 0,#151b28 60%,transparent 100%)}
+#pbar .x{flex:1 1 240px;color:var(--doux)}#pbar .t{font:400 28px/1.15 Didone,serif;color:var(--encre)}#pbar .bar{margin-top:8px}
+#tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:1px solid var(--trait)}
+#tabs button{padding:0 14px;min-height:54px;white-space:nowrap;color:var(--doux);transition:color var(--vite)}#tabs .on{color:var(--encre);box-shadow:inset 0 -2px var(--rouge)}
+#pane{overflow:auto;padding:32px 24px 90px}#pane>*{max-width:1040px;margin-inline:auto}
+#pane section{margin-bottom:48px}#pane section>p{color:var(--doux);margin:10px 0 14px;max-width:70ch}
+.row{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--trait);flex-wrap:wrap}h2+.row,.head+.row{margin-top:16px}
+.row .x{flex:1 1 220px}.row b{font-weight:600;display:block}.row small{font-size:15px;color:var(--doux);display:block}
+.row>b:first-child{width:54px;flex:none;font-variant-numeric:tabular-nums;font-weight:500}
+.row.pr{box-shadow:inset 2px 0 var(--rouge);padding-left:14px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.f{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:16px 0}.f label{flex:1 1 170px;font-size:15px;color:var(--doux)}.f label>input,.f label>select{margin-top:6px}
+.chk{display:flex!important;gap:14px;align-items:center;padding:10px 0;font-size:16px!important;color:var(--encre)!important;cursor:pointer}
+.day{position:relative;height:60px;background:var(--plan);border-radius:4px;overflow:hidden;margin-top:18px}
+.day i{position:absolute;top:0;bottom:0;background:var(--encre);color:var(--fond);font-style:normal;font-size:14px;padding:8px 10px;overflow:hidden;white-space:nowrap;border-right:1px solid var(--fond)}
+.day u{position:absolute;top:0;bottom:0;width:3px;background:var(--rouge)}
+.hrs{display:flex;justify-content:space-between;font-size:14px;color:var(--doux);margin:6px 0 14px}
+dialog{border:0;border-radius:6px;padding:32px;width:min(560px,94vw);max-height:92vh;color:var(--encre);background:var(--plan)}dialog::backdrop{background:rgba(5,7,11,.82)}dialog[open]{animation:ouvre .3s var(--c)}
+.days{display:flex;gap:6px;flex-wrap:wrap}.days button{flex:1 1 52px;border-radius:4px;border:1px solid var(--trait);color:var(--doux);min-height:48px}.days .on{background:var(--encre);color:var(--fond);border-color:var(--encre)}
+.end{display:flex;gap:10px;justify-content:flex-end;margin-top:24px;flex-wrap:wrap}
+.pls{max-height:200px;overflow:auto}.err{color:#ff8093;min-height:24px}
+ol.how{padding-left:22px;max-width:70ch}ol.how li{margin:12px 0;padding-left:6px}ol.how a{color:inherit;text-underline-offset:4px}code{background:var(--fond);border:1px solid var(--trait);padding:2px 8px;border-radius:3px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px;justify-content:center;margin:20px 0}#pad button{height:76px;border-radius:50%;background:var(--trait);border:0;font:400 32px/1 Didone,serif;padding:0}#pad button:active{background:var(--encre);color:var(--fond)}#dots{text-align:center;font-size:34px;letter-spacing:12px;height:50px;color:var(--rouge)}
+</style>
+<main id="admin" hidden><div id="pbar"></div><nav id="tabs"></nav><div id="pane"></div></main>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Math.random().toString(36).slice(2,10), hm=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const NATIF=window.Natif||null;
+const MODES={mix:'Playlist + suggestions',pl:'Que la playlist',sug:'Que les suggestions'}, DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+
+/* ---------- Morceaux de démonstration (inventés) ---------- */
+const DEMO=`Néon Pivoine|Minuit passé|198;Néon Pivoine|Rue des Lilas|214;Néon Pivoine|On danse encore|187;Néon Pivoine|Sirop de grenadine|205;Les Vagabonds du Lac|Barque à moteur|231;Les Vagabonds du Lac|Septembre en chemise|244;Les Vagabonds du Lac|Le dernier ferry|219;Mado Kessler|Velours|176;Mado Kessler|Pas ce soir|192;Mado Kessler|Téléphone fixe|208;DJ Tournesol|Plein sud|254;DJ Tournesol|Climatisation|238;DJ Tournesol|Ventilo (club mix)|301;Orchestre Pamplemousse|Mambo du parking|202;Orchestre Pamplemousse|Cha-cha des voisins|189;Orchestre Pamplemousse|Rumba vaisselle|211;Kilomètre 12|Autoroute A7|227;Kilomètre 12|Aire de repos|241;Kilomètre 12|Péage|183;Salomé Tran|Papier de riz|196;Salomé Tran|Lune basse|222;Salomé Tran|Deux cafés|179;Grand Frisson|Bretelles|233;Grand Frisson|Orage magnétique|262;Grand Frisson|Volume onze|248;Ti-Jo Baptiste|Soleil créole|207;Ti-Jo Baptiste|Zouk du dimanche|236;Ti-Jo Baptiste|Pieds nus|215;Clap Clap Club|Mains en l'air|185;Clap Clap Club|Encore une|193;Clap Clap Club|Confettis|201;Hôtel Mirage|Chambre 204|256;Hôtel Mirage|Piscine vide|229;Hôtel Mirage|Room service|217`.split(';').map(x=>{const[a,t,s]=x.split('|');return{uri:'demo:'+t,title:t,artists:[a],ms:s*1000,explicit:t==='Volume onze'}});
+const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(t=>a.includes(t.artists[0]))});
+
+/* ---------- État enregistré sur la tablette ---------- */
+const KEY='lejuke1';
+function fresh(){const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+ return{pin:'',clientId:'',device:'sdk',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
+ sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
+ pos:{},turn:0,since:0,recent:[],cur:null,lock:null,opt:{deezer:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
+let st;try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(st?.playlists){const f=fresh();st={...f,...st,opt:{...f.opt,...st.opt}}}else st=fresh();
+let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{toast("La mémoire de la tablette est pleine : supprime une playlist.")}},150)};
+function mix(p){p.order=p.tracks.map((_,i)=>i);if(p.shuffle)for(let i=p.order.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[p.order[i],p.order[j]]=[p.order[j],p.order[i]]}return p}
+
+/* ---------- Règles ---------- */
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[(\[](feat|ft|with|avec|remaster|\d{4} remaster)[^)\]]*[)\]]/g,'').replace(/ - .*(remaster|radio edit|single version).*/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const key=t=>norm(t.title)+'|'+norm(t.artists[0]);
+const hasArtist=(t,k)=>t.artists.some(a=>norm(a)===k)||(/\b(feat|ft)\b/i.test(t.title)&&(' '+String(t.title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^.*?\b(feat|ft)\b/,'').replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+k+' '));
+const hit=(t,mode)=>st.rules.some(r=>r.mode===mode&&(r.type==='track'?r.k===key(t):hasArtist(t,r.k)));
+const banned=t=>hit(t,'ban')||(st.opt.noExplicit&&t.explicit)||(st.opt.maxMin>0&&t.ms>st.opt.maxMin*6e4);
+function addRule(type,mode,t,artist){const k=type==='track'?key(t):norm(artist||t.artists[0]);if(!k||k==='|')return;st.rules=st.rules.filter(r=>!(r.type===type&&r.k===k));st.rules.unshift({id:uid(),type,mode,k,label:type==='track'?t.title+', '+t.artists.join(', '):(artist||t.artists[0])});
+ if(mode==='ban')st.sugs=st.sugs.filter(s=>!banned(s.t));save()}
+
+/* ---------- Programmation ---------- */
+const mins=s=>{const[h,m]=s.split(':');return h*60+ +m};
+function slotOn(s,d){const m=d.getHours()*60+d.getMinutes(),day=(d.getDay()+6)%7,a=mins(s.a),b=mins(s.b);return a<b?s.days.includes(day)&&m>=a&&m<b:(s.days.includes(day)&&m>=a)||(s.days.includes((day+6)%7)&&m<b)}
+function program(now){if(st.over&&st.over.until>now)return{...st.over,end:hm(st.over.until)};const s=st.slots.find(s=>slotOn(s,new Date(now)));return s?{...s,end:s.b}:{...st.def,name:'',end:''}}
+const isPrio=s=>s.prio||hit(s.t,'prio');
+const ranked=l=>l.filter(s=>s.ok&&!banned(s.t)).sort((x,y)=>!!y.next-!!x.next||isPrio(y)-isPrio(x)||y.votes-x.votes||x.at-y.at);
+function fromPl(c,ids,now){const pls=ids.map(i=>st.playlists.find(p=>p.id===i)).filter(p=>p?.tracks.length);if(!pls.length)return;const last=c.recent[0]?.k;
+ for(const relax of[0,1])for(let j=0;j<pls.length;j++){const p=pls[(c.turn+j)%pls.length],n=p.tracks.length,o=p.order;
+  for(let i=0;i<n;i++){const at=((c.pos[p.id]||0)+i)%n,t=p.tracks[o[at]],k=t&&key(t);if(!t||t.dead||banned(t)||(k===last&&n>1))continue;if(!relax&&c.recent.some(r=>r.k===k&&r.at>now-st.opt.gap*6e4))continue;
+   c.pos[p.id]=at+1;c.turn++;return{t,src:p.name}}}}
+/* Choisit le prochain morceau. Même code pour la vraie lecture et pour l'aperçu de la file. */
+function take(c,now){const m=program(now),s=ranked(c.sugs)[0],ok=(it)=>{c.recent.unshift({k:key(it.t),at:now,t:it.t,who:it.who,src:it.src});c.recent.length=Math.min(c.recent.length,150);return it},
+ sug=()=>{c.sugs=c.sugs.filter(x=>x.id!==s.id);c.since=0;return ok({t:s.t,who:s.who||'',src:'Suggestion',sug:1})};
+ if(s&&(s.next||m.mode==='sug'||(m.mode==='mix'&&(isPrio(s)||c.since>=m.n))))return sug();
+ let p=m.mode==='sug'?null:fromPl(c,m.pl,now);if(p){c.since++;return ok(p)}
+ if(s&&m.mode==='mix')return sug();
+ p=fromPl(c,[st.fallback],now)||fromPl(c,st.playlists.map(p=>p.id),now);if(p){c.since++;return ok(p)}
+ if(s)return sug();
+ const r=[...c.recent].reverse().find(r=>r.t&&!r.t.dead&&!banned(r.t));return r?ok({t:r.t,src:'Déjà passé'}):null}
+function preview(n){const c={sugs:[...st.sugs],pos:{...st.pos},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()):0);
+ if(st.lock){out.push({...st.lock,at});at+=st.lock.t.ms}
+ while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at+=it.t.ms||2e5}return out}
+function suggest(t,who){const k=key(t);if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&key(st.cur.t)===k)return'Il passe en ce moment !';if(st.lock&&key(st.lock.t)===k)return'Il passe juste après !';
+ const s=st.sugs.find(s=>key(s.t)===k);if(s)return vote(s);
+ const r=st.recent.find(r=>r.k===k&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
+ st.sugs.push({id:uid(),t,who:who||'',votes:1,at:Date.now(),ok:!st.opt.moderate});save();return st.opt.moderate?'Suggestion envoyée. Elle attend une validation.':'C’est ajouté !'}
+const voted={};function vote(s){if(Date.now()-(voted[s.id]||0)<3e4)return'Vote déjà compté. Attends un peu avant de revoter.';voted[s.id]=Date.now();s.votes++;save();return'+1 pour '+s.t.title}
+
+/* ---------- Spotify ---------- */
+const TK='lejuke_tok',REDIR=NATIF?'lejuke://callback':location.origin+location.pathname,SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+let tok=null;try{tok=JSON.parse(localStorage.getItem(TK))}catch{}
+const setTok=t=>{tok=t;try{t?localStorage.setItem(TK,JSON.stringify(t)):localStorage.removeItem(TK)}catch{}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function login(){if(!crypto.subtle)return toast('Il faut ouvrir l’appli en https pour connecter Spotify.');const v=b64(crypto.getRandomValues(new Uint8Array(48))),s=uid()+uid();try{localStorage.setItem('pk',JSON.stringify({v,s}))}catch{return toast('Le navigateur bloque la connexion. Ouvre la version installée.')}
+ const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}
+ const url='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:st.clientId,response_type:'code',redirect_uri:REDIR,scope:SCOPES,state:s,code_challenge_method:'S256',code_challenge:c});NATIF?NATIF.ouvrir(url):location.href=url}
+async function tokenReq(o){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:st.clientId,...o})}),j=await r.json().catch(()=>({}));if(!r.ok){if(j.error==='invalid_grant'&&o.grant_type==='refresh_token')setTok(null);throw Error('La connexion Spotify a expiré. Reconnecte-la dans Réglages.')}setTok({a:j.access_token,r:j.refresh_token||tok?.r,x:Date.now()+(j.expires_in-60)*1e3})}
+async function callback(){const u=new URLSearchParams(location.search);if(!u.get('code')&&!u.get('error'))return;history.replaceState(null,'',location.pathname);let p;try{p=JSON.parse(localStorage.getItem('pk'));localStorage.removeItem('pk')}catch{}
+ if(!p)return;if(u.get('error')||p.s!==u.get('state'))return toast('Connexion Spotify annulée.');
+ try{await tokenReq({grant_type:'authorization_code',code:u.get('code'),redirect_uri:REDIR,code_verifier:p.v});st.cur=st.lock=null;st.sugs=st.sugs.filter(s=>!isDemo(s.t));st.recent=st.recent.filter(r=>!isDemo(r.t));toast('Spotify est connecté.')}catch(e){toast(e.message)}}
+const isDemo=t=>t?.uri?.startsWith('demo:');
+let refreshing;async function bearer(){if(!tok)throw Error('Spotify n’est pas connecté.');if(tok.x<Date.now()){refreshing??=tokenReq({grant_type:'refresh_token',refresh_token:tok.r}).finally(()=>refreshing=null);await refreshing}return tok.a}
+let waitUntil=0;async function api(m,path,body,again){if(Date.now()<waitUntil)throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1});const r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+await bearer(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
+ if(r.status===401&&!again){tok.x=0;return api(m,path,body,1)}if(r.status===429){waitUntil=Date.now()+(+r.headers.get('Retry-After')||5)*1e3;throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1})}
+ const x=await r.text();let j=null;try{j=x&&JSON.parse(x)}catch{}
+ if(!r.ok)throw Object.assign(Error((r.status===404&&(appId=null),r.status===404)?'Appareil ou contenu introuvable sur Spotify.':r.status===403?'Spotify refuse : il faut un compte Premium, autorisé dans ton appli Spotify.':'Erreur Spotify '+r.status+(j?.error?.message?' : '+j.error.message:'')),{status:r.status,soft:r.status>=500});return j}
+const spT=t=>({uri:t.uri,isrc:t.external_ids?.isrc,title:t.name,artists:t.artists.map(a=>a.name),album:t.album?.name,img:(t.album?.images||[]).at(-2)?.url||t.album?.images?.[0]?.url,ms:t.duration_ms,explicit:t.explicit});
+/* Deezer ne joue que dans l'appli Android, quand il est activé et que la tablette n'est pas bloquée. */
+const deezerOK=()=>!!(NATIF&&st.opt.deezer&&!kiosk&&NATIF.installe('deezer.android.app')),reel=()=>!!tok||deezerOK();
+const dzT=t=>({dz:t.id,isrc:t.isrc,title:t.title,artists:[t.artist.name],album:t.album?.title,img:t.album?.cover_medium,ms:t.duration*1e3,explicit:!!t.explicit_lyrics});
+const nus=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),FAUX=/karaoke|tribute|made famous|in the style of|originally performed|8d audio|sped up|slowed|nightcore|lullaby|ringtone|instrumental version|cover version/;
+const memo=new Map;
+async function spSearch(q,n=10,o=0){const j=await api('GET','/search?'+new URLSearchParams({q,type:'track',limit:n,offset:o}));return j.tracks.items.filter(Boolean).map(spT)}
+/* Interroge les deux catalogues, fusionne les doublons (code ISRC, sinon titre + artiste) et classe. */
+async function search(q){if(reel()){const m=memo.get(q);if(m)return m;
+  const R=await Promise.allSettled([tok?spSearch(q):[],tok?spSearch(q,10,10):[],jsonp('https://api.deezer.com/search?limit=40&q='+encodeURIComponent(q)).then(j=>j.data.filter(t=>t.readable!==false).map(dzT))]);
+  if(R[0].status==='rejected'&&R[2].status==='rejected')throw R[0].reason;const L=R.map(r=>r.value||[]),out=[],by={},nq=norm(q),mots=nq.split(' '),faux=FAUX.test(nus(q));
+  const add=(t,rang)=>{const k=key(t),e=by[k]||(t.isrc&&by['i'+t.isrc]);if(e){e.s+=1/(6+rang);if(t.dz&&!e.t.dz)e.t.dz=t.dz;if(t.uri&&!e.t.uri)e.t={...t,dz:e.t.dz};by[k]=e}else{const n={t,s:1/(6+rang)};out.push(n);by[k]=n;if(t.isrc)by['i'+t.isrc]=n}};
+  [...L[0],...L[1]].forEach(add);L[2].forEach(add);
+  for(const e of out){const ti=norm(e.t.title),ar=norm(e.t.artists.join(' ')),tout=' '+ti+' '+ar+' ';if(mots.every(m=>tout.includes(' '+m)))e.s+=.15;if(ti===nq||ar===nq||ti+' '+ar===nq||ar+' '+ti===nq)e.s+=.12;if(!faux&&FAUX.test(nus(e.t.title+' '+e.t.artists+' '+(e.t.album||''))))e.s-=1}
+  const f=out.sort((a,b)=>b.s-a.s).map(e=>e.t).slice(0,36);if(R.every(r=>r.status==='fulfilled')){if(memo.size>60)memo.clear();memo.set(q,f)}return f}
+ {const n=norm(q);return DEMO.filter(t=>norm(t.title+' '+t.artists).includes(n))}}
+/* Spotify d'abord, car il enchaîne sans quitter l'appli. Deezer seulement si le morceau n'existe que là. */
+const proche=(x,t)=>{const a=norm(x.title),b=norm(t.title),ar=t.artists.map(norm);return(a===b||a.startsWith(b+' ')||b.startsWith(a+' '))&&x.artists.some(n=>ar.includes(norm(n)))&&!(FAUX.test(nus(x.title))&&!FAUX.test(nus(t.title)))};
+async function resolve(t){if(t.uri&&!isDemo(t))return'sp';
+ if(tok&&!(t.noSp>Date.now()-6048e5)){let r=t.isrc?await spSearch('isrc:'+t.isrc):[];if(!r.length)r=(await spSearch(t.title.replace(/[(\[].*/,'')+' '+t.artists[0])).filter(x=>proche(x,t)).sort((a,b)=>Math.abs(a.ms-t.ms)-Math.abs(b.ms-t.ms));
+  if(r.length){const f=r[0];t.uri=f.uri;t.ms=f.ms;t.img=f.img||t.img;t.explicit=f.explicit||t.explicit;t.artists=[...new Set([...t.artists,...f.artists])];delete t.dead;return'sp'}t.noSp=Date.now()}
+ if(t.dz&&deezerOK()&&!(t.noDz>Date.now()-864e5))return'dz';if(!t.dz)t.dead=1;throw Object.assign(Error('introuvable'),{nomatch:1})}
+let sdk,sdkId,sdkErr='';function loadSdk(){if(NATIF||!tok||sdk||$('#sdkjs'))return;window.onSpotifyWebPlaybackSDKReady=()=>{sdk=new Spotify.Player({name:'Le Juke (cette tablette)',getOAuthToken:cb=>bearer().then(cb,()=>{}),volume:1});
+  sdk.addListener('ready',e=>{sdkId=e.device_id;sdkErr='';draw()});sdk.addListener('not_ready',()=>{sdkId=null});
+  for(const[k,m]of[['initialization_error','Ce navigateur ne peut pas jouer Spotify. Choisis un autre appareil dans Réglages.'],['authentication_error','Reconnecte Spotify dans Réglages.'],['account_error','Il faut un compte Spotify Premium.']])sdk.addListener(k,()=>{sdkErr=m;draw()});sdk.connect()};
+ const s=document.createElement('script');s.id='sdkjs';s.src='https://sdk.scdn.co/spotify-player.js';s.onerror=()=>{sdkErr='Le lecteur Spotify ne s’est pas chargé.';s.remove()};document.head.append(s)}
+const tel=d=>d.id&&!d.is_restricted&&/tablet|smartphone/i.test(d.type);
+/* Dans l'appli Android, c'est l'appli Spotify de la tablette qui joue. On la retrouve parmi les appareils, sinon on l'ouvre. */
+let appId,ouvertA=0;async function trouve(){for(let i=0;i<2;i++){const l=(await api('GET','/me/player/devices')).devices.filter(tel),n=[NATIF.nom(),NATIF.modele()].map(norm).filter(Boolean),d=l.find(d=>n.includes(norm(d.name)))||(l.length===1?l[0]:null);
+ if(d)return appId=d.id;if(l.length>1)throw Error('Plusieurs appareils Spotify sont ouverts. Choisis le bon dans Réglages.');if(i||Date.now()-ouvertA<6e4)break;ouvertA=Date.now();if(!NATIF.spotify())throw Error("Installe l'appli Spotify sur la tablette et connecte-la au même compte.");await new Promise(r=>setTimeout(r,7e3))}
+ throw Error("Ouvre l'appli Spotify sur la tablette, puis reviens ici et relance.")}
+async function dev(){if(st.device!=='sdk')return'?device_id='+encodeURIComponent(st.device);if(NATIF)return'?device_id='+(appId||await trouve());if(!sdkId)throw Object.assign(Error(sdkErr||'Le lecteur Spotify démarre. Réessaie dans quelques secondes.'),{soft:!sdkErr});return'?device_id='+sdkId}
+
+/* ---------- Import de playlists ---------- */
+function jsonp(url){return new Promise((ok,no)=>{const n='dz'+uid(),s=document.createElement('script'),end=()=>{clearTimeout(t);delete window[n];s.remove()},t=setTimeout(()=>{end();no(Error('Deezer ne répond pas.'))},12e3);window[n]=j=>{end();j.error?no(Error('Playlist Deezer introuvable ou privée.')):ok(j)};s.onerror=()=>{end();no(Error('Deezer n’est pas joignable depuis cette version de l’appli.'))};s.src=url+(url.includes('?')?'&':'?')+'output=jsonp&callback='+n;document.head.append(s)})}
+async function importPl(link){let m;if(m=link.match(/deezer\.com\/(?:[a-z-]+\/)?playlist\/(\d+)/)){const b='https://api.deezer.com/playlist/'+m[1],h=await jsonp(b+'?limit=1'),tracks=[];
+   for(let i=0;i<Math.min(h.nb_tracks||0,2000);i+=100){const j=await jsonp(b+'/tracks?limit=100&index='+i);tracks.push(...j.data.map(dzT));if(!j.data.length)break}
+   return{name:h.title,from:'deezer',link:'https://www.deezer.com/playlist/'+m[1],tracks}}
+ if(/link\.deezer|deezer\.page/.test(link))throw Error('Ce lien court ne marche pas. Ouvre-le, puis copie l’adresse qui contient « /playlist/ ».');
+ if(m=link.match(/playlist[/:]([A-Za-z0-9]{16,})/)){if(!tok)throw Error('Connecte d’abord Spotify dans Réglages.');const h=await api('GET','/playlists/'+m[1]),tracks=[];
+   for(let i=0;i<2000;i+=50){const j=await api('GET',`/playlists/${m[1]}/items?limit=50&offset=${i}`);tracks.push(...j.items.map(x=>x.item||x.track).filter(t=>t?.type==='track'&&!t.is_local).map(spT));if(!j.next)break}
+   return{name:h.name,from:'spotify',link:'https://open.spotify.com/playlist/'+m[1],tracks}}
+ throw Error('Colle un lien de playlist Spotify ou Deezer.')}
+
+/* ---------- Lecture ---------- */
+let running=false,paused=false,busy=false,pos=0,posAt=0,grace=0,speed=1,err='';
+const progress=()=>st.cur?Math.min(st.cur.t.ms,pos+(running&&!paused?(Date.now()-posAt)*(isDemo(st.cur.t)?speed:1):0)):0;
+const setPos=p=>{pos=p;posAt=Date.now()};
+function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};st.lock=null;setPos(0);paused=false;grace=Date.now()+7e3;err='';save();draw()}
+async function pick(){for(let i=0;i<12;i++){const it=st.lock||take(st,Date.now());st.lock=null;if(!it)return null;if(isDemo(it.t)===reel()){it.t.dead=reel()?1:0;if(reel()||!isDemo(it.t))continue}if(banned(it.t))continue;try{if(reel())it.via=await resolve(it.t)}catch(e){if(e.nomatch)continue;st.lock=it;throw e}if(banned(it.t))continue;return it}return null}
+async function advance(){if(busy)return;busy=true;try{
+  if(tok&&st.lock?.queued&&st.cur?.via!=='dz'){const l=st.lock;await api('POST','/me/player/next'+await dev());if(banned(l.t)){st.lock=null}else{setCur(l);return}}
+  const it=await pick();if(!it){running=false;err=reel()?'Aucun morceau à jouer. Importe une playlist dans l’admin.':'Aucun morceau à jouer. Ajoute une playlist ou lève une interdiction.';return}
+  const av=st.cur?.via;try{if(it.via==='dz'){if(tok&&av!=='dz')await api('PUT','/me/player/pause'+await dev()).catch(()=>{});dz={t0:Date.now(),vu:0,essai:0};if(!NATIF.deezer(String(it.t.dz)))throw Error("Impossible d'ouvrir l'appli Deezer.")}
+   else if(it.via==='sp'){if(av==='dz')NATIF.media('deezer.android.app','pause','');await api('PUT','/me/player/play'+await dev(),{uris:[it.t.uri]})}}catch(e){st.lock=it;throw e}
+  setCur(it)}catch(e){err=e.message;grace=Date.now()+5e3}finally{busy=false;save();draw()}}
+async function start(){try{sdk?.activateElement?.()}catch{}running=true;err='';wake();if(tok&&st.cur&&st.cur.via!=='dz'){try{const p=await api('GET','/me/player');if(p?.is_playing&&same(p.item,st.cur.t)){setPos(p.progress_ms);draw();return}}catch{}}
+ st.cur=null;if(st.lock)st.lock.queued=false;await advance();if(err&&!st.cur)running=false;draw()}
+async function toggle(){if(!running)return start();try{if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}draw()}
+const same=(i,t)=>!!i&&(i.uri===t.uri||key(spT(i))===key(t));
+/* Suit l'appli Deezer grâce à l'accès aux notifications : position, titre, fin du morceau. */
+let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deezer.android.app')),age=Date.now()-dz.t0;
+ if(!e.acces){if(age>t.ms+6e3)await advance();return}
+ const a=norm(e.titre),b=norm(t.title),bon=a&&(a===b||a.startsWith(b)||b.startsWith(a));
+ if(bon&&(e.joue||dz.vu)){if(e.joue)dz.vu=1;paused=!e.joue;setPos(Math.max(0,e.pos));if(e.joue?t.ms-e.pos<1500:e.pos>t.ms-3e3)await advance();return}
+ if(dz.vu)return await advance();
+ if(age>6e3&&!dz.essai){dz.essai=1;NATIF.media('deezer.android.app',bon?'play':'cherche',t.title+' '+t.artists[0]);return}
+ if(age>18e3){t.noDz=Date.now();toast("Deezer n'a pas lancé « "+t.title+" ». On passe au suivant.");await advance()}else setPos(0)}
+let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polling=true;lastPoll=Date.now();try{const p=await api('GET','/me/player');if(busy)return;
+  if(!p||!p.item){if(Date.now()>grace&&!paused)await advance();return}
+  const back=st.lock?.queued&&st.cur&&same(p.item,st.lock.t)&&(!same(p.item,st.cur.t)||p.progress_ms<pos-1e4);
+  if(back){const l=st.lock;setCur(l);setPos(p.progress_ms);if(banned(l.t))await advance();return}
+  if(st.cur&&same(p.item,st.cur.t)){err='';if(!p.is_playing){if(Date.now()>grace){if(!paused&&(p.progress_ms===0||p.progress_ms>st.cur.t.ms-3e3))return await advance();paused=true}}else if(Date.now()>grace-4e3)paused=false;
+    setPos(p.progress_ms);if(p.is_playing&&!st.lock?.queued&&st.cur.t.ms-p.progress_ms<2e4){busy=true;try{const it=await pick();if(it){st.lock=it;if(it.via==='sp')await api('POST','/me/player/queue'+await dev()+'&uri='+encodeURIComponent(it.t.uri));it.queued=it.via==='sp';save()}}finally{busy=false}}}
+  else if(Date.now()>grace&&!paused){if(st.lock)st.lock.queued=false;await advance()}
+ }catch(e){if(!e.soft)err=e.message}finally{polling=false;draw()}}
+let lock;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(running)wake();draw()}});
+setInterval(()=>{if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<1300)advance();else if(Date.now()-lastPoll>(left<4e3||left>25e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
+ if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()},1000);
+
+/* ---------- Affichage ---------- */
+const hue=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
+const cover=t=>{if(t.img)return`<img class="cv" src="${esc(t.img)}" alt="" loading="lazy">`;const h=205+hue(t.artists[0])%150,k=hue(t.title);return`<span class="cv" aria-hidden="true" style="background:radial-gradient(90% 80% at ${20+k%60}% ${15+k%50}%,hsl(${h} 42% 52%),hsl(${(h+30)%360} 45% 20%) 65%,#0d111b)"><em>${esc(t.title[0])}</em></span>`};
+const strip=(t,a,m,c='')=>`<button class="strip ${c}" ${a}><span class="p">${cover(t)}${m?`<span class="m cut">${m}</span>`:''}</span><span class="t cut">${esc(t.title)}</span><span class="a cut">${esc(t.artists.join(', '))}</span>${t.album&&norm(t.album)!==norm(t.title)?`<span class="a al cut">${esc(t.album)}</span>`:''}</button>`;
+let toastT;function toast(m){$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').hidden=true,3500)}
+const plNames=m=>m.pl.map(i=>st.playlists.find(p=>p.id===i)?.name).filter(Boolean).join(', ');
+const modeTxt=m=>(m.name?m.name+' : ':'')+(m.mode==='sug'?'que tes suggestions':m.mode==='pl'?'playlist '+(plNames(m)||'à choisir'):'playlist '+(plNames(m)||'à choisir')+' et tes suggestions')+(m.end?', jusqu’à '+m.end:'');
+let kiosk=false,q='',results=null,qerr='',view='guest',tab='file',sel=null,plq='',plres=[],mine=null,idle=0;
+function tick(){const c=st.cur,f=c?progress()/c.t.ms*100:0;document.querySelectorAll('.bar i').forEach(b=>b.style.width=f+'%');if(view==='admin'&&Date.now()-idle>24e4&&!$('#dlg').open){view='guest';draw()}if(view==='guest'&&!q&&Date.now()%5e3<1e3)drawLeft()}
+const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};
+function drawLeft(){const c=running&&st.cur;put($('#now'),c?`${cover(c.t)}<h1>${esc(c.t.title)}</h1><p class="ar">${esc(c.t.artists.join(', '))}</p>${c.sug&&c.who?`<p class="par">Proposé par ${esc(c.who)}</p>`:''}`:'<h1>Silence…</h1>');
+ const p=program(Date.now()),m=modeTxt(p);$('#mode').textContent=err||m[0].toUpperCase()+m.slice(1);$('#mode').className=p.end||err?'on':'';
+ put($('#next'),'<h3>Ensuite</h3><ol>'+preview(4).map(i=>`<li><span class="cut">${esc(i.t.title)}, ${esc(i.t.artists[0])}</span><small class="cut">${i.sug?(i.who?'Proposé par '+esc(i.who):'Suggestion'):esc(i.src)}</small></li>`).join('')+'</ol>')}
+function drawRes(){const w=ranked(st.sugs);let h;
+ if(q){h=qerr?`<p>${esc(qerr)}</p>`:!results?'<p>Recherche…</p>':results.length?results.map((t,i)=>{const k=key(t),s=st.sugs.find(s=>key(s.t)===k),b=banned(t);return strip(t,`data-a="sug" data-i="${i}"`,b?'Pas disponible ici':s?`Dans la file, ${s.votes} vote${s.votes>1?'s':''}`:'',b?'no':s?'ok':'')}).join(''):'<p>Aucun morceau trouvé. Essaie avec le nom de l’artiste.</p>'}
+ else h=w.length?`<h3>Déjà proposés : touche une pochette pour voter.</h3>`+w.map(s=>strip(s.t,`data-a="vote" data-id="${s.id}"`,`${s.votes} vote${s.votes>1?'s':''}${s.who?', '+esc(s.who):''}`)).join(''):'<p>Rien de proposé pour l’instant. Cherche un morceau et lance la file !</p>';
+ if(!reel()&&!q)h+=`<p>Mode démo : morceaux inventés, sans son. Essaie « ${esc(DEMO[7].artists[0])} » ou « ${esc(DEMO[13].title)} ».</p>`;put($('#res'),h)}
+function draw(){$('#guest').hidden=view!=='guest';$('#admin').hidden=view!=='admin';$('#go').hidden=view!=='guest'||running;
+ if(view==='guest'){$('#gotxt').textContent=err||(reel()?'Tout est prêt.':'Démo avec des morceaux inventés, sans son. Connecte Spotify dans Régler la soirée.');drawLeft();drawRes()}else{drawBar();if(!$('#pane').contains(document.activeElement)||!/INPUT|SELECT/.test(document.activeElement.tagName))drawPane()}}
+function drawBar(){const c=st.cur;$('#pbar').innerHTML=`<div class="x"><span class="t cut">${c?esc(c.t.title)+', '+esc(c.t.artists.join(', ')):'Rien en lecture'}</span><span class="${err?'':'cut'}">${esc(err||modeTxt(program(Date.now())))}</span><div class="bar"><i></i></div></div>
+ <button class="b y" data-a="toggle">${!running?'Lancer':paused?'Reprendre':'Pause'}</button><button class="b" data-a="skip" ${running?'':'disabled'}>Passer</button><button class="b" data-a="banask" data-cur="1" ${c?'':'disabled'}>Interdire</button><button class="b" data-a="guest">Écran invités</button>`;
+ $('#tabs').innerHTML=[['file','File'],['slots','Créneaux'],['pls','Playlists'],['rules','Priorités et interdits'],['set','Réglages']].map(([k,l])=>`<button class="${k===tab?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join('')}
+const plOpts=v=>st.playlists.map(p=>`<option value="${p.id}" ${p.id===v?'selected':''}>${esc(p.name)}</option>`).join('');
+const modeOpts=v=>Object.entries(MODES).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+const every=n=>[1,2,3,4,5,8,10].map(i=>`<option value="${i}" ${i==n?'selected':''}>toutes les ${i===1?'autres musiques':i+' musiques'}</option>`).join('');
+const P={
+file(){const wait=st.sugs.filter(s=>!s.ok),w=ranked(st.sugs);return(wait.length?`<section><h2>À valider</h2>${wait.map(s=>`<div class="row">${cover(s.t)}<div class="x"><b>${esc(s.t.title)}</b><small>${esc(s.t.artists.join(', '))}${s.who?', proposé par '+esc(s.who):''}</small></div><button class="b s" data-a="okay" data-id="${s.id}">Accepter</button><button class="b s" data-a="del" data-id="${s.id}">Refuser</button></div>`).join('')}</section>`:'')
+ +`<section><h2>Suggestions en attente</h2>${w.length?w.map(s=>`<div class="row ${isPrio(s)||s.next?'pr':''}">${cover(s.t)}<div class="x"><b>${esc(s.t.title)}</b><small>${esc(s.t.artists.join(', '))}, ${s.votes} vote${s.votes>1?'s':''}${s.who?', '+esc(s.who):''}${s.t.noSp&&!s.t.uri?', via Deezer':''}${s.next?', juste après':isPrio(s)?', prioritaire':''}</small></div><button class="b y s" data-a="next" data-id="${s.id}">Juste après</button><button class="b s" data-a="prio" data-id="${s.id}">${s.prio?'Enlever la priorité':'Prioritaire'}</button><button class="b s" data-a="banask" data-id="${s.id}">Interdire</button><button class="b s" data-a="del" data-id="${s.id}">Retirer</button></div>`).join(''):'<p>Aucune suggestion pour le moment.</p>'}</section>
+ <section><h2>Ce qui va passer</h2><p>Aperçu recalculé en direct selon les créneaux, les votes et les priorités.</p>${preview(12).map(i=>`<div class="row"><b>${hm(i.at)}</b><div class="x"><b>${esc(i.t.title)}</b><small>${esc(i.t.artists.join(', '))}</small></div><small>${esc(i.src)}</small></div>`).join('')||'<p>Rien à jouer. Ajoute une playlist.</p>'}</section>`},
+slots(){const now=new Date,d=(now.getDay()+6)%7,bl=[];for(const s of st.slots){const a=mins(s.a),b=mins(s.b);if(a<b){if(s.days.includes(d))bl.push([a,b,s])}else{if(s.days.includes(d))bl.push([a,1440,s]);if(s.days.includes((d+6)%7)&&b)bl.push([0,b,s])}}
+ return`<section><h2>Lancer un créneau maintenant</h2><p>Il remplace le programme prévu, puis tout reprend normalement.</p>${st.over?`<div class="row pr"><div class="x"><b>${esc(modeTxt({...st.over,end:hm(st.over.until)}))}</b></div><button class="b s" data-a="overstop">Arrêter</button></div>`:''}
+ <div class="f"><label>Pendant<select id="od">${[[30,'30 min'],[60,'1 heure'],[120,'2 heures'],[180,'3 heures']].map(([v,l])=>`<option value="${v}" ${v===60?'selected':''}>${l}</option>`).join('')}</select></label><label>Mode<select id="om">${modeOpts('sug')}</select></label><label>Playlist<select id="op">${plOpts()}</select></label><button class="b y" data-a="over">Lancer</button></div></section>
+ <section><div class="head"><h2>Aujourd’hui</h2><button class="b" data-a="slot">Ajouter un créneau</button></div><div class="day">${bl.map(([a,b,s])=>`<i style="left:${a/14.4}%;width:${(b-a)/14.4}%">${esc(s.name)}</i>`).join('')}<u style="left:${(now.getHours()*60+now.getMinutes())/14.4}%"></u></div><div class="hrs"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+ ${st.slots.map(s=>`<div class="row"><div class="x"><b>${esc(s.name)}, ${s.a} à ${s.b}</b><small>${s.days.length===7?'Tous les jours':s.days.map(i=>DAYS[i]).join(', ')}. ${MODES[s.mode]}${s.mode==='sug'?'':' : '+esc(plNames(s)||'playlist supprimée')}${s.mode==='mix'?`, 1 suggestion toutes les ${s.n}`:''}</small></div><button class="b s" data-a="slot" data-id="${s.id}">Modifier</button><button class="b s" data-a="slotdel" data-id="${s.id}">Supprimer</button></div>`).join('')}<p>Si deux créneaux se chevauchent, le premier de la liste gagne. Le morceau en cours finit toujours avant le changement.</p></section>
+ <section><h2>En dehors des créneaux</h2><div class="f"><label>Mode<select data-def="mode">${modeOpts(st.def.mode)}</select></label><label>Playlist<select data-def="pl">${plOpts(st.def.pl[0])}</select></label><label>Glisser une suggestion<select data-def="n">${every(st.def.n)}</select></label></div>
+ <div class="f"><label>Playlist de secours, si la file se vide<select data-def="fallback">${plOpts(st.fallback)}</select></label></div></section>`},
+pls(){const p=st.playlists.find(p=>p.id===sel);if(p)return`<section><div class="head"><h2>${esc(p.name)}</h2><button class="b" data-a="plback">Toutes les playlists</button></div><p>${p.tracks.length} morceaux</p>
+ <div class="f"><label>Ajouter un morceau<input id="plq" placeholder="Titre ou artiste" value="${esc(plq)}"></label><button class="b" data-a="plfind">Chercher</button></div>${plres.map((t,i)=>`<div class="row"><div class="x"><b>${esc(t.title)}</b><small>${esc(t.artists.join(', '))}</small></div><button class="b y s" data-a="pladd" data-i="${i}">Ajouter</button></div>`).join('')}
+ <h3 style="margin-top:24px">Morceaux</h3>${p.tracks.slice(0,300).map((t,i)=>`<div class="row"><div class="x"><b>${esc(t.title)}</b><small>${esc(t.artists.join(', '))}${banned(t)?', interdit':''}${t.dead?', introuvable sur Spotify':''}</small></div><button class="b s" data-a="pltdel" data-i="${i}">Retirer</button></div>`).join('')}${p.tracks.length>300?'<p>Seuls les 300 premiers sont affichés, mais tous sont joués.</p>':''}</section>`;
+ return`<section><h2>Importer une playlist</h2><p>Colle un lien de partage Spotify ou Deezer. La playlist doit être publique, ou à toi sur Spotify.</p><div class="f"><label>Lien de la playlist<input id="link" inputmode="url" placeholder="https://…/playlist/…"></label><button class="b y" data-a="import">Importer</button>${tok?'<button class="b" data-a="mine">Mes playlists Spotify</button>':''}<button class="b" data-a="plnew">Créer une playlist vide</button></div>
+ ${mine?mine.map(m=>`<div class="row"><div class="x"><b>${esc(m.name)}</b></div><button class="b s" data-a="import" data-link="spotify:playlist:${esc(m.id)}">Importer</button></div>`).join('')||'<p>Aucune playlist sur ce compte.</p>':''}</section>
+ <section><h2>Tes playlists</h2>${st.playlists.map(p=>`<div class="row"><div class="x"><b>${esc(p.name)}</b><small>${p.tracks.length} morceaux, ${{spotify:'Spotify',deezer:'Deezer',demo:'démonstration',maison:'créée ici'}[p.from]}</small></div><label class="chk"><input type="checkbox" data-shuf="${p.id}" ${p.shuffle?'checked':''}>Aléatoire</label><button class="b s" data-a="plopen" data-id="${p.id}">Ouvrir</button>${p.link?`<button class="b s" data-a="plsync" data-id="${p.id}">Mettre à jour</button>`:''}<button class="b s" data-a="pldel" data-id="${p.id}">Supprimer</button></div>`).join('')||'<p>Aucune playlist.</p>'}</section>`},
+rules(){const L=(m,h,p)=>`<section><h2>${h}</h2><p>${p}</p>${st.rules.filter(r=>r.mode===m).map(r=>`<div class="row"><div class="x"><b>${esc(r.label)}</b><small>${r.type==='artist'?'Artiste':'Morceau'}</small></div><button class="b s" data-a="ruledel" data-id="${r.id}">Retirer</button></div>`).join('')||'<p>Liste vide.</p>'}</section>`;
+ return`<section><h2>Ajouter une règle</h2><div class="f"><label>Artiste<input id="ra" placeholder="Nom exact de l’artiste"></label><button class="b r" data-a="rule" data-m="ban">Interdire</button><button class="b y" data-a="rule" data-m="prio">Prioritaire</button></div>
+ <div class="f"><label>Morceau<input id="rt" placeholder="Titre ou artiste" value="${esc(plq)}"></label><button class="b" data-a="rfind">Chercher</button></div>${plres.map((t,i)=>`<div class="row"><div class="x"><b>${esc(t.title)}</b><small>${esc(t.artists.join(', '))}</small></div><button class="b r s" data-a="rulet" data-i="${i}" data-m="ban">Interdire</button><button class="b y s" data-a="rulet" data-i="${i}" data-m="prio">Prioritaire</button></div>`).join('')}</section>`
+ +L('ban','Interdits','Impossible à suggérer, et sautés dans toutes les playlists, même en featuring.')+L('prio','Prioritaires','Dès qu’on les suggère, ils passent devant les autres et n’attendent pas leur tour dans un mélange.')
+ +`<section><h2>Filtres</h2><label class="chk"><input type="checkbox" data-opt="moderate" ${st.opt.moderate?'checked':''}>Valider chaque suggestion avant qu’elle entre dans la file</label><label class="chk"><input type="checkbox" data-opt="noExplicit" ${st.opt.noExplicit?'checked':''}>Refuser les morceaux marqués « explicit »</label>
+ <div class="f"><label>Durée maximale<select data-opt="maxMin">${[0,4,5,6,8,10].map(v=>`<option value="${v}" ${v==st.opt.maxMin?'selected':''}>${v?v+' min':'Sans limite'}</option>`).join('')}</select></label><label>Ne pas rejouer un morceau avant<select data-opt="gap">${[0,30,60,120,240].map(v=>`<option value="${v}" ${v==st.opt.gap?'selected':''}>${v?(v<60?v+' min':v/60+' h'):'Pas de délai'}</option>`).join('')}</select></label></div></section>`},
+set(){const web=NATIF||/^https:|^http:\/\/127/.test(location.href)&&!/claude/.test(location.host);return`<section><h2>Spotify</h2>${tok?`<div class="row"><div class="x"><b>Connecté</b><small>${esc(NATIF?'La musique sort par l’appli Spotify de cette tablette.':sdkErr||(sdkId?'Le lecteur de cette tablette est prêt.':'Le lecteur de cette tablette démarre…'))}</small></div><button class="b s" data-a="logout">Déconnecter</button></div><div class="f"><label>La musique sort de<select id="dev"><option value="sdk">Cette tablette</option>${(devs||[]).filter(d=>d.id&&d.id!==sdkId).map(d=>`<option value="${esc(d.id)}" ${d.id===st.device?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><button class="b" data-a="devs">Chercher les appareils</button></div><p>Une enceinte ou l’appli Spotify apparaît ici si elle est ouverte sur le même compte.</p>`
+ :web?`<ol class="how"><li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> avec le compte Spotify Premium de la tablette, puis crée une app.</li><li>Dans « Redirect URIs », colle <code>${esc(REDIR)}</code>. ${NATIF?'Coche « Web API »':'Coche « Web API » et « Web Playback SDK »'}.</li><li>Copie le « Client ID » ici.</li></ol><div class="f"><label>Client ID<input id="cid" value="${esc(st.clientId)}" autocomplete="off"></label><button class="b y" data-a="login">Connecter Spotify</button></div>`:'<p>Cette page est la démonstration : elle ne peut pas joindre Spotify. La connexion apparaît ici une fois l’appli installée à sa propre adresse.</p>'}</section>
+ ${NATIF?dzSet():''}${reel()?'':`<section><h2>Démonstration</h2><label class="chk"><input type="checkbox" id="fast" ${speed>1?'checked':''}>Accélérer le temps pour voir la file avancer (30 fois plus vite)</label></section>`}
+ <section><h2>Tablette</h2><div class="f"><button class="b" data-a="${NATIF?'verrou':'full'}">${NATIF?(kiosk?'Libérer la tablette':'Bloquer la tablette sur l’appli'):'Plein écran'}</button><button class="b" data-a="pin">Changer le code admin</button><button class="b" data-a="reset">Tout effacer</button></div><p>L’écran reste allumé tant que la musique tourne. ${NATIF?'Une fois bloquée, les invités ne peuvent plus sortir de l’appli. Tu la libères ici. Lance la musique avant. Deezer est coupé pendant le blocage, car Android empêche alors d’ouvrir une autre appli.':''}</p></section>
+ <section><h2>Déjà passés</h2>${st.recent.filter(r=>r.t&&r.k!==(st.lock&&key(st.lock.t))).slice(0,30).map(r=>`<div class="row"><b>${hm(r.at)}</b><div class="x"><b>${esc(r.t.title)}</b><small>${esc(r.t.artists.join(', '))}${r.who?', proposé par '+esc(r.who):''}</small></div></div>`).join('')||'<p>Rien pour le moment.</p>'}</section>`}};
+const oui=(b,a,l)=>b?'<small>Autorisé</small>':`<button class="b s" data-a="reglage" data-k="${a}">${l}</button>`;
+function dzSet(){const i=NATIF.installe('deezer.android.app');return`<section><h2>Deezer en renfort</h2><p>Spotify passe en premier, car il enchaîne les morceaux sans quitter l’appli. Quand un morceau n’existe que sur Deezer, l’appli Deezer s’ouvre, le lance, puis on revient ici.</p>${i?`<label class="chk"><input type="checkbox" data-opt="deezer" ${st.opt.deezer?'checked':''}>Jouer avec Deezer ce que Spotify n’a pas</label>
+ ${st.opt.deezer?`<div class="row"><div class="x"><b>Suivre la lecture de Deezer</b><small>Accès aux notifications. Si Android le refuse : Infos de l’appli, menu ⋮, « Autoriser les paramètres restreints ».</small></div>${oui(JSON.parse(NATIF.etat('deezer.android.app')).acces,'ecoute','Autoriser')}</div><div class="row"><div class="x"><b>Revenir tout seul au Juke</b><small>Affichage par-dessus les autres applis.</small></div>${oui(NATIF.dessus(),'dessus','Autoriser')}</div>`:''}`:'<p>L’appli Deezer n’est pas installée sur cette tablette.</p>'}</section>`}
+let devs=null;const drawPane=()=>{const y=$('#pane').scrollTop;$('#pane').innerHTML=P[tab]();$('#pane').scrollTop=y};
+
+/* ---------- Fenêtres ---------- */
+const dlg=$('#dlg'),show=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()},shut=()=>dlg.close();
+let D={};function ask(title,btns){D.btns=btns;show(`<h2>${esc(title)}</h2><div class="end">${btns.map((b,i)=>`<button class="b ${b[2]||''}" data-a="ans" data-i="${i}">${esc(b[0])}</button>`).join('')}<button class="b" data-a="shut">Annuler</button></div>`)}
+function pinPad(title,ok,check){D.pin='';D.pinT=title;D.pinOk=ok;D.check=check;show(`<h2>${title}</h2><div id="dots"></div><div id="pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(n=>n===''?'<span></span>':`<button class="b" data-a="pk" data-n="${n}" ${n==='⌫'?'aria-label="Effacer"':''}>${n}</button>`).join('')}</div><div class="end"><button class="b" data-a="shut">Annuler</button></div>`)}
+const enter=()=>{view='admin';idle=Date.now();draw()};
+function slotDlg(id){const s=structuredClone(st.slots.find(s=>s.id===id)||{id:'',name:'',days:[0,1,2,3,4,5,6],a:'21:00',b:'22:00',mode:'sug',pl:[st.playlists[0]?.id].filter(Boolean),n:3});D.slot=s;
+ show(`<h2>${id?'Modifier le créneau':'Nouveau créneau'}</h2><div class="f"><label>Nom<input id="sn" value="${esc(s.name)}" placeholder="Ex. Heure des invités"></label></div><div class="days">${DAYS.map((d,i)=>`<button data-a="day" data-i="${i}" class="${s.days.includes(i)?'on':''}" aria-pressed="${s.days.includes(i)}">${d}</button>`).join('')}</div><div class="f"><label>De<input type="time" id="sa" value="${s.a}"></label><label>À<input type="time" id="sb" value="${s.b}"></label></div>
+ <div class="f"><label>Mode<select id="sm">${modeOpts(s.mode)}</select></label><label id="snw">Glisser une suggestion<select id="se">${every(s.n)}</select></label></div><div id="spw"><b>Playlists</b><div class="pls">${st.playlists.map(p=>`<label class="chk"><input type="checkbox" value="${p.id}" ${s.pl.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}</div></div><p class="err" id="serr"></p><div class="end"><button class="b" data-a="shut">Annuler</button><button class="b y" data-a="slotok">Enregistrer</button></div>`);slotVis()}
+function slotVis(){const m=$('#sm')?.value;if(m){$('#snw').hidden=m!=='mix';$('#spw').hidden=m==='sug'}}
+function banAsk(t,cur){const go=f=>async()=>{f();toast('C’est interdit.');if(running&&st.cur&&banned(st.cur.t))await advance();draw()};ask('Que faut-il interdire ?',[['Ce morceau',go(()=>addRule('track','ban',t)),'r'],...t.artists.slice(0,3).map(a=>[a,go(()=>addRule('artist','ban',t,a)),'r'])])}
+async function doImport(link,old){toast('Import en cours…');try{const p=await importPl(link);if(!p.tracks.length)throw Error('Cette playlist est vide ou inaccessible.');if(old){old.tracks=p.tracks;old.name=p.name;mix(old);st.pos[old.id]=0}else{const n={id:uid(),shuffle:true,...p};st.playlists.unshift(mix(n));const real=i=>st.playlists.some(x=>x.id===i&&x.from!=='demo');if(!real(st.def.pl[0]))st.def.pl=[n.id];if(!real(st.fallback))st.fallback=n.id}
+  save();toast(p.name+' : '+p.tracks.length+' morceaux importés.');if($('#link'))$('#link').value='';document.activeElement?.blur();draw()}catch(e){toast(e.message)}}
+async function find(v){plq=v.trim();plres=[];if(plq)try{plres=await search(plq);if(!plres.length)toast('Aucun morceau trouvé.')}catch(e){toast(e.message)}document.activeElement?.blur();draw()}
+
+/* ---------- Actions ---------- */
+const S=d=>st.sugs.find(s=>s.id===d.id),PL=d=>st.playlists.find(p=>p.id===d.id);
+const A={
+ start,toggle,skip:advance,shut,guest(){view='guest';draw()},
+ admin(){if(!st.pin)pinPad('Choisis un code admin',p=>{st.pin=p;save();enter()});else pinPad('Code admin',enter,p=>p===st.pin)},
+ pin(){pinPad('Nouveau code admin',p=>{st.pin=p;save();toast('Code changé.')})},
+ pk(d){D.pin=d.n==='⌫'?D.pin.slice(0,-1):D.pin+d.n;$('#dots').textContent='•'.repeat(D.pin.length);if(D.pin.length===4){if(D.check&&!D.check(D.pin)){D.pin='';$('#dots').textContent='';toast('Code incorrect.')}else{shut();D.pinOk(D.pin)}}},
+ ans(d){const b=D.btns[d.i];shut();b[1]()},
+ async sug(d){const t=results[d.i];if(!banned(t)&&reel())try{await resolve(t)}catch(e){if(e.nomatch)return toast(t.dz?'Ce morceau n’est que sur Deezer, et le relais Deezer est coupé.':'Ce morceau n’est pas disponible.')}toast(suggest(t,$('#who').value.trim()));drawLeft();drawRes()},vote(d){const s=S(d);if(s)toast(vote(s));drawLeft();drawRes()},
+ tab(d){tab=d.t;sel=null;plq='';plres=[];document.activeElement?.blur();$('#pane').scrollTop=0;draw()},
+ okay(d){S(d).ok=true},del(d){st.sugs=st.sugs.filter(s=>s.id!==d.id)},prio(d){const s=S(d);s.prio=!s.prio},next(d){st.sugs.forEach(s=>s.next=s.id===d.id);if(st.lock&&!st.lock.queued)st.lock=null},
+ banask(d){banAsk(d.cur?st.cur.t:S(d).t)},
+ over(){const m=$('#om').value;if(m!=='sug'&&!$('#op').value)return toast('Ajoute d’abord une playlist.');st.over={name:'',mode:m,pl:[$('#op').value],n:st.def.n,until:Date.now()+$('#od').value*6e4};toast('Créneau lancé après le morceau en cours.')},overstop(){st.over=null},
+ slot(d){slotDlg(d.id)},slotdel(d){ask('Supprimer ce créneau ?',[['Supprimer',()=>{st.slots=st.slots.filter(s=>s.id!==d.id);save();draw()},'r']])},
+ day(d,b){const l=D.slot.days,i=+d.i;l.includes(i)?l.splice(l.indexOf(i),1):l.push(i);l.sort();b.classList.toggle('on');b.setAttribute('aria-pressed',l.includes(i))},
+ slotok(){const s=D.slot;s.name=$('#sn').value.trim()||'Créneau';s.a=$('#sa').value;s.b=$('#sb').value;s.mode=$('#sm').value;s.n=+$('#se').value;s.pl=[...dlg.querySelectorAll('.pls input:checked')].map(i=>i.value);
+  const e=!s.a||!s.b?'Indique les deux heures.':s.a===s.b?'L’heure de fin doit être différente du début.':!s.days.length?'Choisis au moins un jour.':s.mode!=='sug'&&!s.pl.length?'Choisis au moins une playlist.':'';if(e)return $('#serr').textContent=e;
+  const i=st.slots.findIndex(x=>x.id===s.id);if(i<0)st.slots.push({...s,id:uid()});else st.slots[i]=s;shut()},
+ import(d){doImport(d.link||$('#link').value.trim())},plsync(d){doImport(PL(d).link,PL(d))},async mine(){try{mine=(await api('GET','/me/playlists?limit=50')).items.filter(Boolean)}catch(e){toast(e.message)}},
+ plnew(){show(`<h2>Nouvelle playlist</h2><div class="f"><label>Nom<input id="nn"></label></div><div class="end"><button class="b" data-a="shut">Annuler</button><button class="b y" data-a="plnewok">Créer</button></div>`)},plnewok(){const p=mix({id:uid(),name:$('#nn').value.trim()||'Ma playlist',from:'maison',shuffle:true,tracks:[]});st.playlists.unshift(p);sel=p.id;shut()},
+ plopen(d){sel=d.id;plq='';plres=[]},plback(){sel=null;plres=[];plq=''},plfind(){return find($('#plq').value)},pladd(d){const p=PL({id:sel}),t=plres[d.i];if(p.tracks.some(x=>key(x)===key(t)))return toast('Déjà dans la playlist.');p.tracks.push({...t});p.order.push(p.tracks.length-1);toast('Ajouté : '+t.title)},pltdel(d){const p=PL({id:sel});p.tracks.splice(d.i,1);p.order=p.order.filter(i=>i!=d.i).map(i=>i>d.i?i-1:i)},
+ pldel(d){ask('Supprimer « '+PL(d).name+' » ?',[['Supprimer',()=>{st.playlists=st.playlists.filter(p=>p.id!==d.id);if(st.fallback===d.id)st.fallback=st.playlists[0]?.id;st.def.pl=st.def.pl.filter(i=>i!==d.id);if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id];st.slots.forEach(s=>s.pl=s.pl.filter(i=>i!==d.id));save();draw()},'r']])},
+ rule(d){const v=$('#ra').value.trim();if(!v)return toast('Écris un nom d’artiste.');addRule('artist',d.m,null,v);$('#ra').value='';checkCur()},rfind(){return find($('#rt').value)},rulet(d){addRule('track',d.m,plres[d.i]);toast(d.m==='ban'?'Morceau interdit.':'Morceau prioritaire.');checkCur()},ruledel(d){st.rules=st.rules.filter(r=>r.id!==d.id)},
+ login(){st.clientId=$('#cid').value.trim();if(!/^[0-9a-f]{32}$/i.test(st.clientId))return toast('Le Client ID contient 32 caractères. Vérifie la copie.');return login()},logout(){if(running&&!paused)toggle();running=false;setTok(null);memo.clear();sdk?.disconnect();sdk=sdkId=null;$('#sdkjs')?.remove();st.cur=st.lock=null},async devs(){try{devs=(await api('GET','/me/player/devices')).devices;toast(devs.length+' appareil(s) trouvé(s).')}catch(e){toast(e.message)}},
+ reglage(d){NATIF.reglage(d.k)},verrou(){kiosk=!kiosk;NATIF.verrou(kiosk)},
+ async full(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{toast('Plein écran indisponible ici. Ajoute la page à l’écran d’accueil.')}},
+ reset(){ask('Effacer playlists, créneaux, règles et code ?',[['Tout effacer',()=>{const id=st.clientId;running=false;st=fresh();st.clientId=id;save();view='guest';draw()},'r']])}};
+function checkCur(){if(running&&st.cur&&banned(st.cur.t))advance()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');idle=Date.now();if(!b||b.disabled)return;await A[b.dataset.a]?.(b.dataset,b);save();if(!['pk','day','sug','vote','shut'].includes(b.dataset.a))draw()});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.def){if(d.def==='fallback')st.fallback=t.value;else st.def[d.def]=d.def==='pl'?[t.value]:d.def==='n'?+t.value:t.value}else if(d.opt){st.opt[d.opt]=t.type==='checkbox'?t.checked:+t.value;if(d.opt==='moderate'&&!t.checked)st.sugs.forEach(s=>s.ok=true)}else if(d.shuf){const p=PL({id:d.shuf});p.shuffle=t.checked;mix(p);st.pos[p.id]=0}else if(t.id==='dev'){st.device=t.value;if(running)toast('Appliqué au prochain morceau.')}else if(t.id==='fast'){const p=progress();speed=t.checked?30:1;setPos(p)}else if(t.id==='sm')return slotVis();else return;save();t.blur();draw()});
+document.addEventListener('keydown',e=>{idle=Date.now();if(e.key==='Enter'){const m={plq:'plfind',rt:'rfind',link:'import',nn:'plnewok'}[e.target.id];if(m)$(`[data-a=${m}]`).click();if(e.target.id==='q')e.target.blur()}});
+let qt,qn=0,qi;$('#q').addEventListener('input',e=>{q=e.target.value.trim();results=null;qerr='';clearTimeout(qt);const n=++qn;drawRes();clearTimeout(qi);qi=setTimeout(()=>{$('#q').value='';$('#who').value='';q='';qn++;drawRes()},9e4);if(q)qt=setTimeout(async()=>{try{const r=await search(q);if(n===qn)results=r}catch(x){if(n===qn)qerr=x.message}if(n===qn)drawRes()},350)});
+if(NATIF){$('#pane').style.paddingBottom='55vh';document.addEventListener('focusin',e=>{if(e.target.matches('#pane input'))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),250)})}
+window.retour=()=>{if(dlg.open)shut();else if(view==='admin'){if(sel){sel=null;plres=[]}else view='guest';draw()}};
+(async()=>{draw();await callback();loadSdk();draw()})();
+</script></body></html>

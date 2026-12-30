@@ -1,0 +1,22 @@
+# Le Juke
+
+Le jukebox de la soirée, pour tablette Android. Les invités cherchent, proposent et votent ; l'admin garde la main sur les créneaux, les priorités et les interdits.
+
+## Installer
+
+1. Installe `Le-Juke.apk` sur la tablette (Android 8 ou plus), avec les applis Spotify et Deezer connectées à vos comptes.
+2. Sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), avec le compte Premium, crée une app : coche « Web API » et mets `lejuke://callback` dans « Redirect URIs ».
+3. Dans Le Juke, ouvre Réglages, colle le Client ID et connecte Spotify.
+4. Dans « Deezer en renfort », donne les deux autorisations.
+
+## Spotify ou Deezer ?
+
+La recherche interroge les deux catalogues et réunit les doublons. Spotify joue en premier, car il se commande sans quitter l'appli. Un morceau absent de Spotify part dans l'appli Deezer, puis Le Juke revient au premier plan.
+
+## Le code
+
+- `web/index.html` : toute l'interface et la programmation. `web/test.py` : les tests.
+- `android/src` : l'enveloppe Android. `android/stubs` : signatures Android, pour compiler sans le SDK.
+- `android/fabrique.sh` : fabrique l'APK signé.
+
+La clé de signature `android/cle.jks` et son mot de passe `cle.pass` restent hors du dépôt. Sans eux, impossible de mettre à jour l'appli déjà installée.

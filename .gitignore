@@ -1,0 +1,6 @@
+android/outils/
+android/out/
+android/*.apk
+android/cle.*
+*.png
+__pycache__/

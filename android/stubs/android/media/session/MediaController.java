@@ -1,0 +1,2 @@
+package android.media.session;
+public final class MediaController{public String getPackageName(){return null;}public PlaybackState getPlaybackState(){return null;}public android.media.MediaMetadata getMetadata(){return null;}public TransportControls getTransportControls(){return null;}public final class TransportControls{public void play(){}public void pause(){}public void playFromSearch(String q,android.os.Bundle b){}}}
