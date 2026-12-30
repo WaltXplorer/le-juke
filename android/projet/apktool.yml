@@ -10,7 +10,9 @@ sdkInfo:
 packageInfo:
   forcedPackageId: 127
 versionInfo:
-  versionCode: 2
-  versionName: 2.0
+  versionCode: 3
+  versionName: 2.0.1
 doNotCompress:
+- resources.arsc
+- arsc
 - woff2
