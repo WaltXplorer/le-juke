@@ -28,7 +28,13 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -38,6 +44,9 @@ public class MainActivity extends Activity {
     static final String HOTE = "appassets.androidplatform.net";
     WebView web;
     Fondu son;
+    Serveur serveur;
+    final ConcurrentHashMap<String, SynchronousQueue<String>> attentes = new ConcurrentHashMap<String, SynchronousQueue<String>>();
+    final AtomicInteger numero = new AtomicInteger();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -85,7 +94,31 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() { web.evaluateJavascript("window.retour&&retour()", null); }
 
-    @Override protected void onDestroy() { son.retablir(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { ferme(); son.retablir(); web.destroy(); super.onDestroy(); }
+
+    /** Fait répondre l'interface à une demande venue d'un autre appareil. */
+    class Relais implements Serveur.Source {
+        @Override public InputStream fichier(String chemin) throws IOException { return getAssets().open("www" + chemin); }
+
+        @Override public String demande(final String corps, final String ip) {
+            final String id = "r" + numero.incrementAndGet();
+            SynchronousQueue<String> q = new SynchronousQueue<String>();
+            attentes.put(id, q);
+            js("window.serveur&&serveur('" + id + "'," + JSONObject.quote(corps) + "," + JSONObject.quote(ip) + ")");
+            try { return q.poll(40, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { return null; }
+            finally { attentes.remove(id); }
+        }
+    }
+
+    void js(final String code) {
+        runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript(code, null); } });
+    }
+
+    synchronized void ferme() {
+        if (serveur != null) serveur.ferme();
+        serveur = null;
+    }
 
     boolean dehors(Uri u) {
         try { startActivity(new Intent("android.intent.action.VIEW", u).addFlags(0x10000000)); return true; }
@@ -108,6 +141,8 @@ public class MainActivity extends Activity {
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
     }
 
+    interface Tache { String fais(); }
+
     /** Baisse et remonte le volume en douceur. Le volume d'origine est noté, pour être rétabli quoi qu'il arrive. */
     class Fondu {
         final AudioManager am = (AudioManager) getSystemService("audio");
@@ -117,6 +152,16 @@ public class MainActivity extends Activity {
 
         void volume(int v) {
             try { am.setStreamVolume(3, v, 0); } catch (RuntimeException e) { /* refusé en mode Ne pas déranger */ }
+        }
+
+        int lit() {
+            int max = Math.max(1, am.getStreamMaxVolume(3)), o = origine;
+            return Math.round(100f * (o >= 0 ? o : am.getStreamVolume(3)) / max);
+        }
+
+        void regle(int p) {
+            int v = Math.round(Math.max(0, Math.min(100, p)) / 100f * am.getStreamMaxVolume(3));
+            if (origine >= 0) noter(v); else volume(v);
         }
 
         void retablir() {
@@ -252,6 +297,47 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void fondu(final boolean monter, final int ms) {
             runOnUiThread(new Runnable() { @Override public void run() { son.lancer(monter, Math.min(ms, 5000)); } });
+        }
+
+        /** Ouvre ou ferme le partage sur le Wi-Fi. Renvoie l'adresse à donner aux autres, ou vide. */
+        @JavascriptInterface public String partage(boolean ouvert) {
+            synchronized (MainActivity.this) {
+                if (!ouvert) { ferme(); return ""; }
+                try { if (serveur == null) serveur = new Serveur(new Relais()); } catch (IOException e) { return ""; }
+                String ip = Voisins.moi();
+                return ip == null ? "" : ip + ":" + serveur.port;
+            }
+        }
+
+        @JavascriptInterface public void repond(String id, String json) {
+            SynchronousQueue<String> q = attentes.get(id);
+            if (q == null) return;
+            try { q.offer(json, 3, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+
+        /** Télécommande : envoie une demande à la tablette qui joue. */
+        @JavascriptInterface public void demande(final String id, final String hote, final String corps) {
+            tache(id, new Tache() { @Override public String fais() { return Voisins.appel(hote, "/api", corps, 45000); } });
+        }
+
+        /** Télécommande : cherche les tablettes Le Juke du Wi-Fi. */
+        @JavascriptInterface public void voisins(String id) {
+            tache(id, new Tache() { @Override public String fais() { return new JSONArray(Voisins.cherche()).toString(); } });
+        }
+
+        void tache(final String id, final Tache t) {
+            if (!id.matches("[a-z0-9]+")) return;
+            new Thread(new Runnable() { @Override public void run() {
+                String r = t.fais();
+                js("window.rep&&rep('" + id + "'," + JSONObject.quote(r == null ? "" : r) + ")");
+            } }).start();
+        }
+
+        /** Volume de la musique, de 0 à 100. */
+        @JavascriptInterface public int volume() { return son.lit(); }
+
+        @JavascriptInterface public void regleVolume(final int p) {
+            runOnUiThread(new Runnable() { @Override public void run() { son.regle(p); } });
         }
 
         @JavascriptInterface public String modele() { return Build.MODEL; }

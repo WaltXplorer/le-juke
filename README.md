@@ -10,14 +10,25 @@ Le jukebox de la soirée, pour tablette Android. Les invités cherchent, propose
 2. Sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), avec le compte Premium, crée une app : coche « Web API » et mets `lejuke://callback` dans « Redirect URIs ».
 3. Ouvre Le Juke et suis les étapes de l'accueil : Spotify, Deezer, playlist, code admin.
 
+## Plusieurs appareils
+
+Une tablette joue la musique. Dans Admin, Réglages, active « Ouvrir aux autres appareils ». Les autres, sur le même Wi-Fi, ouvrent l'appli et choisissent « Il commande une autre tablette », ou scannent le QR code dans un navigateur (iPhone et ordinateur compris). Les invités cherchent, proposent et votent ; l'admin demande le code.
+
+Le Wi-Fi doit laisser les appareils se voir : les réseaux « invité » le bloquent souvent. Les échanges ne sont pas chiffrés, réserve ça à un Wi-Fi de confiance.
+
+## Revenir à la version 3.3
+
+[Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la 4.0 avant, ce qui efface les réglages.
+
 ## Spotify ou Deezer ?
 
 La recherche interroge les deux catalogues et réunit les doublons. Spotify joue en premier, car il se commande sans quitter l'appli. Un morceau absent de Spotify part dans l'appli Deezer, puis Le Juke revient au premier plan.
 
 ## Le code
 
-- `web/moteur.js` : lecture, programmation, recherche. `web/vue.js` et `web/vue.css.html` : les écrans. `web/assemble.py` réunit tout dans `web/index.html`. `web/test.py` : les tests.
+- `web/moteur.js` : lecture, programmation, recherche. `web/reseau.js` : les commandes et la liaison entre appareils. `web/vue.js` et `web/vue.css.html` : les écrans. `web/assemble.py` réunit tout dans `web/index.html`. `web/test.py` : les tests.
 - `android/src` : l'enveloppe Android. `android/stubs` : signatures Android, pour compiler sans le SDK.
+- `android/essai/Banc.java` : le vrai serveur de l'appli, lancé sur ordinateur pour les tests (demande un JDK).
 - `android/fabrique.sh` : fabrique l'APK signé.
 
 La clé de signature `android/cle.jks` et son mot de passe `cle.pass` restent hors du dépôt. Sans eux, impossible de mettre à jour l'appli déjà installée.

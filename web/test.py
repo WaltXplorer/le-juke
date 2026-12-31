@@ -7,7 +7,7 @@ html=open('index.html').read()
 import sys,os
 T={'width':1180,'height':820};M={'width':390,'height':800};VP=T;D=os.environ.get('CAPTURES')
 with sync_playwright() as p:
-    b=p.chromium.launch()
+    b=p.chromium.launch(args=['--disable-web-security','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests'])
     def page(spot=None,init=None,**k):
         c=b.new_context(viewport=VP,has_touch=True,locale='fr-FR',**k);pg=c.new_page();errs=[]
         pg.set_default_timeout(4000);pg.on('pageerror',lambda e:errs.append(str(e)))
@@ -32,7 +32,7 @@ with sync_playwright() as p:
         rq=rt.request;u=rq.url;H={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
         if rq.method=='OPTIONS':return rt.fulfill(status=204,headers=H)
         if 'api.deezer.com' in u:
-            cb=re.search('callback=(\w+)',u)[1]
+            cb=re.search(r'callback=(\w+)',u)[1]
             if '/search/playlist' in u:return rt.fulfill(body=cb+'('+json.dumps({'data':[{'id':42,'title':'Soirée Vinz','nb_tracks':3,'user':{'name':'Noé'}},{'id':43,'title':'Soirée années 80','nb_tracks':120,'user':{'name':'Lou'}}]})+')',content_type='text/javascript')
             if '/search' in u:
                 A=lambda i,t,a,isrc:{'id':i,'isrc':isrc,'title':t,'artist':{'name':a},'album':{'title':'Alb'},'duration':8,'readable':True}
@@ -44,7 +44,8 @@ with sync_playwright() as p:
         path=u.split('/v1')[1];adv();j=None
         if path.startswith('/search') and 'type=playlist' in path:j={'playlists':{'items':[None,{'id':'A'*22,'name':'Spot','tracks':{'total':9}}]}}
         elif path.startswith('/search'):
-            m=re.search('isrc%3AI(\d)',path);j={'tracks':{'items':[] if m and m[1]=='1' else [tr('D'+m[1])] if m else [dict(tr('Tube','V1'),artists=[{'name':'Vrai'}])] if 'q=tube' in path and 'offset=0' in path else []}}
+            m=re.search(r'isrc%3AI(\d)',path);j={'tracks':{'items':[] if m and m[1]=='1' else [tr('D'+m[1])] if m else [dict(tr('Tube','V1'),artists=[{'name':'Vrai'}])] if 'q=tube' in path and 'offset=0' in path else []}}
+        elif path.startswith('/me/player/play') and not rq.post_data:pl['log'].append('reprise')
         elif path.startswith('/me/player/play'):pl.update(uri=json.loads(rq.post_data)['uris'][0],t0=time.time());pl['log'].append('play '+pl['uri'][-2:]+' '+path[-6:])
         elif path.startswith('/me/player/queue'):x=re.search('uri=([^&]+)',path)[1].replace('%3A',':');pl['q'].append(x);pl['log'].append('queue '+x[-2:])
         elif path.startswith('/me/player/next'):pl.update(uri=pl['q'].pop(0),t0=time.time());pl['log'].append('next')
@@ -60,7 +61,7 @@ with sync_playwright() as p:
     TK="localStorage.getItem('lejuke_tok')||localStorage.setItem('lejuke_tok',JSON.stringify({a:'x',r:'y',x:Date.now()+36e5}));"
     ok=lambda n,c:(print(('ok   ' if c else 'RATE ')+n),FAIL.append(n) if not c else None)
     FAIL=[]
-    for nom,VP in(('tel',M),('tab',T)):
+    for nom,VP in(() if os.environ.get('RESEAU') else (('tel',M),('tab',T))):
         pl.update(uri=None,q=[],log=[],dv=0)
         pg,errs=page(spot,N);J=pg.evaluate;t=lambda q,**k:pg.locator(q).first.tap(**k)
         def cap(n):
@@ -103,7 +104,7 @@ with sync_playwright() as p:
             for x in('[data-t=direct]','[data-a=now]','[data-a=edok]','[data-a=overstop]','[data-t=prog]'):t(x)
         ok('125 touches rapides, aucune perdue',J("tab=='prog'&&!st.over"))
         t('[data-t=reg]');cap('H-reglages');t('[data-a=verrou]');ok('blocage',J('_v===true'));t('[data-a=verrou]')
-        pl['q'].clear();J("st.lock=null;ensuite({dz:3,title:'Tube Rare',artists:['Inconnu'],ms:8000});st.playlists[0].tracks[1].noDz=Date.now()");J('_f.length=0');t('[data-a=skip]');pg.wait_for_timeout(3900);ok('relais Deezer',J("st.cur.via=='dz'&&_dz.id=='3'"));pg.wait_for_timeout(7500);ok('volume baissé puis remonté '+str(J('_f')),J("_f.length>=4&&_f.every((x,i)=>x[0]===!!(i%2))"));ok('retour à Spotify',J("st.cur.via=='sp'&&_m.includes('pause')"))
+        pl['q'].clear();J("st.lock=null;CMD.ensuite({dz:3,title:'Tube Rare',artists:['Inconnu'],ms:8000});st.playlists[0].tracks[1].noDz=Date.now()");J('_f.length=0');t('[data-a=skip]');pg.wait_for_timeout(3900);ok('relais Deezer',J("st.cur.via=='dz'&&_dz.id=='3'"));pg.wait_for_timeout(7500);ok('volume baissé puis remonté '+str(J('_f')),J("_f.length>=4&&_f.every((x,i)=>x[0]===!!(i%2))"));ok('retour à Spotify',J("st.cur.via=='sp'&&_m.includes('pause')"))
         J("retour()");J("retour()");ok('bouton retour',J("view=='guest'"));ok('aucune erreur '+str(errs),not errs);pg.close()
     VP=T;pg,errs=page();J=pg.evaluate;pg.locator('[data-a=start]').tap();pg.wait_for_timeout(300);ok('démo web',J("running&&st.cur.via===undefined"))
     r=J("""()=>{st.slots=[];const s={a:'23:00',b:'02:00',days:[4]},d=a=>new Date(a),o=[slotOn(s,d('2027-01-02T01:00')),!slotOn(s,d('2027-01-01T01:00'))];addRule('artist','ban',null,'dj tournesol');o.push(preview(60).every(i=>i.t.artists[0]!='DJ Tournesol'));st.sugs=[];for(const i of[16,17,18,19])suggest(DEMO[i],'a');st.def.n=2;st.since=0;o.push(preview(9).map(i=>i.sug?'S':'p').join('')=='ppSppSppS');return o}""");ok('programmation '+str(r),all(r));J("speed=3000;st.opt.gap=0;setPos(0)");n=J('st.recent.length');pg.wait_for_timeout(4000);ok('enchaînement',J('st.recent.length')>n+2);ok('aucune erreur '+str(errs),not errs)
@@ -117,4 +118,102 @@ with sync_playwright() as p:
     r=J('''()=>{const T=(title,...artists)=>({title,artists}),o={};
      o.accent=meme(T('555','melissa'),T('555','Mélissa'));o.ordre=meme(T('555','melissa'),T('5.5.5 (feat. Melissa)','Prod','Melissa'));o.duo=meme(T('X','A & B'),T('X','B'));o.remaster=meme(T('Hey Jude (Remastered 2015)','The Beatles'),T('Hey Jude - Remastered 2009','The Beatles'));o.edit=meme(T('One More Time - Radio Edit','Daft Punk'),T('One More Time','Daft Punk'));
      o.live=!meme(T('Zombie (Live)','A'),T('Zombie','A'));o.remix=!meme(T('Zombie - B Remix','A'),T('Zombie','A'));o.autre=!meme(T('Hello','Adele'),T('Hello','Lionel Richie'));o.partie=!meme(T('Suite (Part 1)','A'),T('Suite (Part 2)','A'));return o}''');ok('doublons '+str(r),all(r.values()))
+    # ---- File modifiable, heures programmées (moteur)
+    r=J("""async()=>{const o={},K=i=>key(i.t),L=()=>libres().map(K);st.rules=[];st.sugs=[];st.recent=[];st.plv={};st.file=[];st.rdv=[];st.lock=null;st.slots=[];st.over=null;st.opt.gap=60;speed=1;setPos(0);st.def={mode:'mix',pl:[st.playlists[0].id],n:3};st.since=0;
+     let a=L();await CMD.deplace(a[4],a[1]);let b=L();o.monte=b[1]===a[4]&&b[0]===a[0]&&b[2]===a[1]&&b[5]===a[5];
+     await CMD.deplace(b[0],null,b[2]);let c=L();o.descend=c[2]===b[0]&&c[0]===b[1];
+     await CMD.retire(c[1]);let d=L();o.retire=!d.slice(0,8).includes(c[1])&&d[1]===c[2];
+     await CMD.ensuite(DEMO[22]);o.ensuite=L()[0]===key(DEMO[22]);await CMD.autoOrdre();o.auto=st.file.length===1&&L()[0]===key(DEMO[22]);
+     st.file=[];const h=new Date(Date.now()+9*6e4),t=String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0');const at=await CMD.planifie(DEMO[17],t,true);
+     const p=preview(12),x=p.find(i=>i.rdv);o.pile=x&&Math.abs(x.at-at)<9e3&&K(x)===key(DEMO[17]);o.uneFois=preview(30).filter(i=>K(i)===key(DEMO[17])).length===1;
+     st.rdv[0].at=Date.now()+1500;const avant=key(st.cur.t);await dors(3200);o.coupe=key(st.cur.t)===key(DEMO[17])&&avant!==key(DEMO[17])&&!st.rdv.length;
+     await CMD.planifie(DEMO[18],t,false);st.rdv[0].at=Date.now()+2000;await dors(3500);o.attend=key(st.cur.t)===key(DEMO[17]);await advance();o.puis=key(st.cur.t)===key(DEMO[18]);
+     await CMD.maintenant(DEMO[25]);o.maintenant=key(st.cur.t)===key(DEMO[25]);addRule('track','ban',DEMO[26]);o.interdit=await CMD.maintenant(DEMO[26]).then(()=>false,()=>key(st.cur.t)===key(DEMO[25]));
+     let e='';try{heure('25:00')}catch(x){e=x.message}o.heure=!!e;st.rules=[];return o}""");ok('file et heures '+str(r),all(r.values()))
+    # glisser au doigt
+    J("st.file=[];st.rdv=[];st.sugs=[];view='admin';tab='direct';st.vu.admin=2;shut();render()");pg.wait_for_timeout(700)
+    ks=J("[...document.querySelectorAll('[data-tri] [data-k]')].map(x=>x.dataset.k)");g=lambda n:pg.locator('[data-tri] .grip:not(.rien)').nth(n).bounding_box()
+    a=g(3);b2=g(0);pg.mouse.move(a['x']+20,a['y']+20);pg.mouse.down();pg.mouse.move(a['x']+20,a['y']-60,steps=5);pg.mouse.move(b2['x']+20,b2['y']+8,steps=8)
+    if D:pg.screenshot(path=f'{D}/glisse.png')
+    pg.mouse.up();pg.wait_for_timeout(400);n=J("[...document.querySelectorAll('[data-tri] [data-k]')].map(x=>x.dataset.k)");ok('glissé en tête',n[:4]==[ks[3],ks[0],ks[1],ks[2]]);ok('aucune erreur '+str(errs),not errs)
+    pg.close()
+    # ---- Vrai serveur, une tablette et trois appareils
+    import subprocess,urllib.request
+    ici=os.path.dirname(os.path.abspath(__file__));cl='/tmp/banc'
+    env={k:v for k,v in os.environ.items() if 'JAVA' not in k}
+    subprocess.run(f'rm -rf {cl};mkdir -p {cl}&&javac -nowarn -d {cl} {ici}/../android/src/fr/unclaim/lejuke/Serveur.java {ici}/../android/essai/Banc.java',shell=True,check=True,env=env)
+    banc=subprocess.Popen(['java','-cp',cl,'fr.unclaim.lejuke.Banc',ici],stdout=subprocess.PIPE,env=env);banc.stdout.readline()
+    U='http://127.0.0.1:8765/'
+    try:
+        import threading
+        pompe=[]
+        def brut(d,**h):
+            o=[];th=threading.Thread(target=lambda:o.append(brut_(d,**h)));th.start()
+            while th.is_alive():pompe[0].wait_for_timeout(30) if pompe else th.join(.05)
+            return o[0]
+        def brut_(d,**h):
+            try:return urllib.request.urlopen(urllib.request.Request(U+'api',d.encode(),{'Content-Type':'application/json',**h}),timeout=20).read().decode()
+            except urllib.error.HTTPError as e:return e.code
+        ok('site extérieur refusé',brut('{"c":"etat"}',Host='evil.example')==403);ok('type refusé',brut('{"c":"etat"}',**{'Content-Type':'text/plain'})==400)
+        HOTE="""window.Natif={nom:()=>'Tablette du salon',modele:()=>'X',installe:()=>false,dessus:()=>true,etat:()=>'{"acces":true}',volume:()=>window._vol??60,regleVolume(v){window._vol=v},partage:o=>o?'127.0.0.1:8765':'',repond(id,j){fetch('http://127.0.0.1:9100/rep/'+id,{method:'POST',body:j})}};
+         (async()=>{for(;;){try{const t=await(await fetch('http://127.0.0.1:9100/suivant')).text();if(t){const[i,ip,...c]=t.split('\\n');serveur(i,c.join('\\n'),ip)}}catch{await new Promise(r=>setTimeout(r,200))}}})();"""
+        def contexte(vp,url,init=None,mobile=True):
+            c=b_.new_context(viewport=vp,has_touch=True,locale='fr-FR');q=c.new_page();er=[];q.set_default_timeout(6000);q.on('pageerror',lambda e:er.append(str(e)))
+            def rt_(rt):
+                u=rt.request.url
+                if u.startswith('http://127.0.0.1'):return rt.continue_()
+                if '/f/' in u:return rt.fulfill(path='f/'+u.split('/')[-1],content_type='font/woff2')
+                if u.startswith('https://juke.test/'):return rt.fulfill(body=html,content_type='text/html')
+                return spot(rt)
+            q.route('**/*',rt_)
+            if init:q.add_init_script(init)
+            q.goto(url);return q,er
+        b_=b
+        pl.update(uri=None,q=[],log=[],dv=1)
+        hote,eh=contexte(T,'https://juke.test/',HOTE+"localStorage.setItem('lejuke_role',JSON.stringify({role:'joue'}));"+TK);pompe.append(hote)
+        hote.evaluate("appId='TAB';st.pin='1234';st.vu={invite:2,admin:2};CMD.plAjoute({from:'deezer',id:'42'})");hote.wait_for_timeout(900)
+        ok('fermé par défaut','pas ouverte' in brut('{"c":"etat"}'))
+        hote.evaluate("st.opt.reseau=true;save();reseau();start()");hote.wait_for_timeout(1500);ok('la tablette joue',hote.evaluate('running&&!!st.cur'))
+        if D:hote.screenshot(path=f'{D}/hote.png')
+        inv,ei=contexte(M,U);inv.wait_for_timeout(2500);ok('invité synchronisé',inv.evaluate("pret_&&st.cur.t.title")==hote.evaluate("st.cur.t.title"))
+        ok('rien de secret',inv.evaluate("JSON.stringify(st)").count('1234')==0 and not inv.evaluate("st.clientId||st.jetons.length||tok"))
+        if D:inv.screenshot(path=f'{D}/invite.png')
+        inv.fill('#q','tube');inv.wait_for_timeout(1500);inv.locator('.strip').first.tap();inv.fill('#who','<b>Zoé</b>');inv.locator('[data-a=propose]').tap();inv.wait_for_timeout(1500)
+        ok('proposé à distance',hote.evaluate("st.sugs.some(s=>s.t.title=='Tube'&&s.who=='<b>Zoé</b>')||st.file.length>0"));ok('nom affiché sans risque',hote.locator('#guest b:has-text("Zoé")').count()==0)
+        def cmd(c,a,j=''):return json.loads(brut(json.dumps({'c':c,'a':a,'j':j,'v':0})))
+        ok('invité bloqué',cmd('opt',['votes',False]).get('code')=='admin' and hote.evaluate('st.opt.votes'));ok('faux morceau refusé','e' in cmd('suggere',[{'title':'Faux','artists':['X'],'uri':'spotify:track:x'},'']));ok('référence inconnue','introuvable' in cmd('suggere',[{'ref':'spotify:track:zzz'},'']).get('e',''))
+        ok('fonction interne refusée','inconnue' in cmd('constructor',[]).get('e','') and 'inconnue' in cmd('__proto__',[]).get('e',''))
+        essais_=[cmd('entre',['0000']).get('e','') for _ in range(7)];ok('code protégé','Trop' in essais_[-1]);hote.evaluate("for(const k in essais)delete essais[k]")
+        adm,ea=contexte(M,U+'#admin');adm.wait_for_timeout(2500)
+        for n in '1234':adm.locator(f'#pad [data-n="{n}"]').tap()
+        adm.wait_for_timeout(1800);ok('admin à distance',adm.evaluate("view=='admin'&&!!jeton"))
+        if adm.evaluate('dlg.open'):adm.locator('[data-a=tutoprec]').tap()
+        adm.wait_for_timeout(500)
+        if D:adm.screenshot(path=f'{D}/admin.png')
+        adm.locator('[data-a=ajoute]').tap();adm.fill('#fq','tube');adm.wait_for_timeout(1500);adm.locator('#fr .row:has-text("Karaoke")').tap();adm.wait_for_timeout(300)
+        if D:adm.screenshot(path=f'{D}/quand.png')
+        adm.locator('[data-v=heure]').tap();adm.fill('#hh','23:59');adm.locator('#pile').check(force=True);adm.wait_for_timeout(300)
+        if D:adm.screenshot(path=f'{D}/heure.png')
+        adm.locator('[data-a=heureok]').tap();adm.wait_for_timeout(1500);print('rdv',hote.evaluate("JSON.stringify(st.rdv.map(r=>[r.t.title,r.exact]))"),adm.inner_text('#toast'))
+        ok('programmé à distance',hote.evaluate("st.rdv.length==1&&st.rdv[0].exact") or 'compte' in adm.evaluate("$('#derr')?.textContent||''"));adm.evaluate("shut()")
+        adm.locator('[data-t=regles]').tap();adm.locator('[data-opt=votes]').tap();adm.wait_for_timeout(1000);ok('réglage à distance',hote.evaluate('st.opt.votes')==False);inv.wait_for_timeout(2500);ok('répercuté chez l’invité',inv.evaluate('st.opt.votes')==False)
+        adm.locator('[data-t=direct]').tap();adm.locator('#vol').evaluate("e=>{e.value=25;e.dispatchEvent(new Event('change',{bubbles:true}))}");adm.wait_for_timeout(900);ok('volume à distance',hote.evaluate('_vol')==25)
+        adm.locator('#pbar [data-a=toggle]').tap();adm.wait_for_timeout(1500);ok('pause à distance',hote.evaluate('paused'));adm.locator('#pbar [data-a=toggle]').tap();adm.wait_for_timeout(1500);ok('reprise à distance',not hote.evaluate('paused'))
+        adm.locator('[data-t=pls]').tap();adm.fill('#plq','soirée');adm.locator('[data-a=plgo]').tap();adm.wait_for_timeout(1500);adm.locator('[data-a=plimp]').nth(1).tap();adm.wait_for_timeout(3500);ok('playlist ajoutée à distance',hote.evaluate('st.playlists.length')==2 and adm.evaluate('st.playlists.length')==2)
+        adm.reload();adm.wait_for_timeout(2500);ok('admin retenu',adm.evaluate("view=='admin'&&!!st.cur"))
+        if D:
+            adm.locator('[data-t=reg]').tap();adm.wait_for_timeout(500);adm.screenshot(path=f'{D}/admin-reg.png')
+            hote.evaluate("view='admin';tab='reg';render()");hote.wait_for_timeout(500);hote.screenshot(path=f'{D}/hote-reg.png')
+        PONT_="""localStorage.setItem('lejuke_role',JSON.stringify({role:'tele',hote:'192.168.1.5:8765'}));window.Natif={partage:()=>'',demande(i,h,c){fetch('http://127.0.0.1:9100/relais',{method:'POST',body:c}).then(r=>r.text()).then(t=>rep(i,t))},voisins(i){rep(i,'["192.168.1.5:8765"]')}};"""
+        app,ep=contexte(M,'https://juke.test/',PONT_);app.wait_for_timeout(2500);ok('appli en télécommande',app.evaluate("TELE&&pret_&&NATIF===null&&!!st.cur"))
+        hote.evaluate("st.jetons=[];save()");adm.wait_for_timeout(300);adm.locator('#pbar [data-a=skip]').tap();adm.wait_for_timeout(1500);ok('admin déconnecté par la tablette',not adm.evaluate('jeton'))
+        lien,el=contexte(M,'https://juke.test/?hote=192.168.1.5:8765',"window.Natif={nom:()=>'',modele:()=>'',installe:()=>false,partage:()=>'',volume:()=>50};");lien.wait_for_timeout(600);ok('lien vers l’appli confirmé',lien.locator('[data-a=choix]').count()==1 and lien.evaluate("!localStorage.getItem('lejuke_role')"))
+        choix,ec=contexte(M,'https://juke.test/',"window.Natif={nom:()=>'',modele:()=>'',installe:()=>false,partage:()=>'',volume:()=>50,voisins(i){setTimeout(()=>rep(i,JSON.stringify(['192.168.1.5:8765'])),300)}};");choix.wait_for_timeout(700)
+        if D:choix.screenshot(path=f'{D}/role.png')
+        choix.locator('[data-r=tele]').tap();choix.wait_for_timeout(900);ok('tablette trouvée',choix.locator('#vois button').count()==1)
+        if D:choix.screenshot(path=f'{D}/rejoindre.png')
+        hote.close();inv.wait_for_timeout(300);inv.evaluate("perdu=9;render()")
+        if D:inv.wait_for_timeout(300);inv.screenshot(path=f'{D}/perdu.png')
+        ok('aucune erreur '+str(eh+ei+ea+ep+ec),not(eh+ei+ea+ep+ec))
+    finally:banc.kill()
     print('ÉCHECS :',FAIL or 'aucun');sys.exit(bool(FAIL))
