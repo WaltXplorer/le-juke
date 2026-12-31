@@ -18,4 +18,4 @@ java -jar outils/apktool.jar -q b out/projet -o out/brut.apk
 if [ ! -f cle.jks ]; then openssl rand -hex 16 > cle.pass; keytool -genkeypair -keystore cle.jks -storepass "$(cat cle.pass)" -alias lejuke -keyalg RSA -keysize 2048 -validity 12000 -dname "CN=Le Juke" 2>/dev/null; fi
 P="$(cat cle.pass)"; java -jar outils/signer.jar -a out/brut.apk --ks cle.jks --ksAlias lejuke --ksPass "$P" --ksKeyPass "$P" -o out/signe | grep -E 'verified|ERROR'
 python3 controle.py out/signe/*.apk
-cp out/signe/*.apk Le-Juke.apk; echo "Prêt : android/Le-Juke.apk"
+cp out/signe/*.apk Le-Juke.apk; cp Le-Juke.apk ../Le-Juke.apk; echo "Prêt : android/Le-Juke.apk"
