@@ -4,6 +4,8 @@ Le jukebox de la soirée, pour tablette Android. Les invités cherchent, propose
 
 ## Installer
 
+**[Télécharger l'appli](https://github.com/WaltXplorer/le-juke/releases/latest/download/Le-Juke.apk)**
+
 1. Installe `Le-Juke.apk` sur la tablette (Android 8 ou plus), avec les applis Spotify et Deezer connectées à vos comptes.
 2. Sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), avec le compte Premium, crée une app : coche « Web API » et mets `lejuke://callback` dans « Redirect URIs ».
 3. Ouvre Le Juke et suis les étapes de l'accueil : Spotify, Deezer, playlist, code admin.
