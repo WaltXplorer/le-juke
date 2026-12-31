@@ -10,10 +10,10 @@ const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(
 
 /* ---------- État enregistré sur la tablette ---------- */
 const KEY='lejuke1';
-function fresh(){if(NATIF)return{pin:'',clientId:'',device:'sdk',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,opt:{deezer:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+function fresh(){if(NATIF)return{pin:'',clientId:'',device:'sdk',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
  return{pin:'',clientId:'',device:'sdk',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
  sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
- pos:{},turn:0,since:0,recent:[],cur:null,lock:null,opt:{deezer:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
+ pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
 let st;try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(st?.playlists){const f=fresh();st={...f,...st,opt:{...f.opt,...st.opt}}}else st=fresh();
 if(NATIF){const d=st.playlists.filter(p=>p.from==='demo').map(p=>p.id);if(d.length){const ok=i=>!d.includes(i);st.playlists=st.playlists.filter(p=>ok(p.id));st.def.pl=st.def.pl.filter(ok);if(!ok(st.fallback))st.fallback=st.playlists[0]?.id||'';st.slots=st.slots.filter(s=>{const n=s.pl.length;s.pl=s.pl.filter(ok);return s.mode==='sug'||s.pl.length||!n});if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id]}const f=t=>t?.uri?.startsWith('demo:');st.sugs=st.sugs.filter(s=>!f(s.t));st.recent=st.recent.filter(x=>!f(x.t));if(f(st.cur?.t))st.cur=null;if(f(st.lock?.t))st.lock=null}
@@ -43,7 +43,7 @@ const mins=s=>{const[h,m]=s.split(':');return h*60+ +m};
 function slotOn(s,d){const m=d.getHours()*60+d.getMinutes(),day=(d.getDay()+6)%7,a=mins(s.a),b=mins(s.b);return a<b?s.days.includes(day)&&m>=a&&m<b:(s.days.includes(day)&&m>=a)||(s.days.includes((day+6)%7)&&m<b)}
 function program(now){if(st.over&&st.over.until>now)return{...st.over,end:hm(st.over.until)};const s=st.slots.find(s=>slotOn(s,new Date(now)));return s?{...s,end:s.b}:{...st.def,name:'',end:''}}
 const isPrio=s=>s.prio||hit(s.t,'prio');
-const ranked=l=>l.filter(s=>s.ok&&!banned(s.t)).sort((x,y)=>!!y.next-!!x.next||isPrio(y)-isPrio(x)||y.votes-x.votes||x.at-y.at);
+const ranked=l=>l.filter(s=>s.ok&&!banned(s.t)).sort((x,y)=>!!y.next-!!x.next||isPrio(y)-isPrio(x)||(st.opt.votes?y.votes-x.votes:0)||x.at-y.at);
 function fromPl(c,ids,now){const pls=ids.map(i=>st.playlists.find(p=>p.id===i)).filter(p=>p?.tracks.length);if(!pls.length)return;const last=c.recent[0]?.k;
  for(const relax of[0,1])for(let j=0;j<pls.length;j++){const p=pls[(c.turn+j)%pls.length],n=p.tracks.length,o=p.order;
   for(let i=0;i<n;i++){const at=((c.pos[p.id]||0)+i)%n,t=p.tracks[o[at]],k=t&&key(t);if(!t||t.dead||banned(t)||(k===last&&n>1))continue;if(!relax&&c.recent.some(r=>r.k===k&&r.at>now-st.opt.gap*6e4))continue;
@@ -51,7 +51,7 @@ function fromPl(c,ids,now){const pls=ids.map(i=>st.playlists.find(p=>p.id===i)).
 /* Choisit le prochain morceau. Même code pour la vraie lecture et pour l'aperçu de la file. */
 function take(c,now){const m=program(now),s=ranked(c.sugs)[0],ok=(it)=>{c.recent.unshift({k:key(it.t),at:now,t:it.t,who:it.who,src:it.src});c.recent.length=Math.min(c.recent.length,150);return it},
  sug=()=>{c.sugs=c.sugs.filter(x=>x.id!==s.id);c.since=0;return ok({t:s.t,who:s.who||'',src:'Suggestion',sug:1})};
- if(s&&(s.next||m.mode==='sug'||(m.mode==='mix'&&(isPrio(s)||c.since>=m.n))))return sug();
+ if(s&&(s.next||m.mode==='sug'||(m.mode==='mix'&&c.since>=(isPrio(s)?1:m.n))))return sug();
  let p=m.mode==='sug'?null:fromPl(c,m.pl,now);if(p){c.since++;return ok(p)}
  if(s&&m.mode==='mix')return sug();
  p=fromPl(c,[st.fallback],now)||fromPl(c,st.playlists.map(p=>p.id),now);if(p){c.since++;return ok(p)}
@@ -61,7 +61,7 @@ function preview(n){const c={sugs:[...st.sugs],pos:{...st.pos},turn:st.turn,sinc
  if(st.lock){out.push({...st.lock,at});at+=st.lock.t.ms}
  while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at+=it.t.ms||2e5}return out}
 function suggest(t,who){if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&meme(st.cur.t,t))return'Il passe en ce moment !';if(st.lock&&meme(st.lock.t,t))return'Il passe juste après !';
- const s=st.sugs.find(s=>meme(s.t,t));if(s)return vote(s);
+ const s=st.sugs.find(s=>meme(s.t,t));if(s)return st.opt.votes?vote(s):'Déjà dans la file !';
  const r=st.recent.find(r=>r.t&&meme(r.t,t)&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
  st.sugs.push({id:uid(),t,who:who||'',votes:1,at:Date.now(),ok:!st.opt.moderate});save();return st.opt.moderate?'Suggestion envoyée. Elle attend une validation.':'C’est ajouté !'}
 const voted={};function vote(s){if(Date.now()-(voted[s.id]||0)<3e4)return'Vote déjà compté. Attends un peu avant de revoter.';voted[s.id]=Date.now();s.votes++;save();return'+1 pour '+s.t.title}
@@ -145,21 +145,26 @@ const progress=()=>st.cur?Math.min(st.cur.t.ms,pos+(running&&!paused?(Date.now()
 const setPos=p=>{pos=p;posAt=Date.now()};
 function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};st.lock=null;setPos(0);paused=false;grace=Date.now()+7e3;err='';save();draw()}
 async function pick(){for(let i=0;i<12;i++){const it=st.lock||take(st,Date.now());st.lock=null;if(!it)return null;if(isDemo(it.t)===reel()){it.t.dead=reel()?1:0;if(reel()||!isDemo(it.t))continue}if(banned(it.t))continue;try{if(reel())it.via=await resolve(it.t)}catch(e){if(e.nomatch)continue;st.lock=it;throw e}if(banned(it.t))continue;return it}return null}
+/* Fondu du volume de la tablette : évite les coupures nettes. Le mélange de deux titres, lui, se règle dans Spotify. */
+let bas=false;const dors=ms=>new Promise(r=>setTimeout(r,ms)),fondable=()=>!!(NATIF?.fondu&&st.opt.fondu&&st.device==='sdk');
+async function baisse(ms=1200){if(bas||!fondable()||!running||paused||!st.cur||st.cur.t.ms-progress()<500)return;bas=true;NATIF.fondu(false,ms);await dors(ms+80)}
+function remonte(ms=1500){if(!bas)return;bas=false;NATIF.fondu(true,ms)}
+const finTot=()=>fondable()?2800:1400;
 async function advance(){if(busy)return;busy=true;try{
-  if(tok&&st.lock?.queued&&st.cur?.via!=='dz'){const l=st.lock;await api('POST','/me/player/next'+await dev());if(banned(l.t)){st.lock=null}else{setCur(l);return}}
+  if(tok&&st.lock?.queued&&st.cur?.via!=='dz'){const l=st.lock;await baisse();await api('POST','/me/player/next'+await dev());if(banned(l.t)){st.lock=null}else{setCur(l);return}}
   const it=await pick();if(!it){running=false;err=reel()?'Aucun morceau à jouer. Ajoute une playlist.':'Aucun morceau à jouer. Ajoute une playlist ou lève une interdiction.';return}
-  const av=st.cur?.via;try{if(it.via==='dz'){if(tok&&av!=='dz')await api('PUT','/me/player/pause'+await dev()).catch(()=>{});dz={t0:Date.now(),vu:0,essai:0};if(!NATIF.deezer(String(it.t.dz)))throw Error("Impossible d'ouvrir l'appli Deezer.")}
+  await baisse();const av=st.cur?.via;try{if(it.via==='dz'){if(tok&&av!=='dz')await api('PUT','/me/player/pause'+await dev()).catch(()=>{});dz={t0:Date.now(),vu:0,essai:0};if(!NATIF.deezer(String(it.t.dz)))throw Error("Impossible d'ouvrir l'appli Deezer.")}
    else if(it.via==='sp'){if(av==='dz')NATIF.media('deezer.android.app','pause','');await api('PUT','/me/player/play'+await dev(),{uris:[it.t.uri]})}}catch(e){st.lock=it;throw e}
-  setCur(it)}catch(e){err=e.message;grace=Date.now()+5e3}finally{busy=false;save();draw()}}
+  setCur(it)}catch(e){err=e.message;grace=Date.now()+5e3}finally{busy=false;if(st.cur?.via!=='dz'||err)setTimeout(remonte,300);save();draw()}}
 async function start(){try{sdk?.activateElement?.()}catch{}running=true;err='';wake();if(tok&&st.cur&&st.cur.via!=='dz'){try{const p=await api('GET','/me/player');if(p?.is_playing&&same(p.item,st.cur.t)){setPos(p.progress_ms);draw();return}}catch{}}
  st.cur=null;if(st.lock)st.lock.queued=false;await advance();if(err&&!st.cur)running=false;draw()}
-async function toggle(){if(!running)return start();try{if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}draw()}
+async function toggle(){if(!running)return start();const etait=paused;try{if(etait){if(fondable()&&!bas){bas=true;NATIF.fondu(false,0)}}else await baisse(700);if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}setTimeout(()=>remonte(etait?1200:0),etait?250:600);draw()}
 const same=(i,t)=>!!i&&(i.uri===t.uri||key(spT(i))===key(t));
 /* Suit l'appli Deezer grâce à l'accès aux notifications : position, titre, fin du morceau. */
 let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deezer.android.app')),age=Date.now()-dz.t0;
- if(!e.acces){if(age>t.ms+6e3)await advance();return}
+ if(!e.acces){if(age>3500)remonte();if(age>t.ms+6e3)await advance();return}
  const a=norm(e.titre),b=norm(t.title),bon=a&&(a===b||a.startsWith(b)||b.startsWith(a));
- if(bon&&(e.joue||dz.vu)){if(e.joue)dz.vu=1;paused=!e.joue;setPos(Math.max(0,e.pos));if(e.joue?t.ms-e.pos<1500:e.pos>t.ms-3e3)await advance();return}
+ if(bon&&(e.joue||dz.vu)){if(e.joue){dz.vu=1;remonte()}paused=!e.joue;setPos(Math.max(0,e.pos));if(e.joue?t.ms-e.pos<finTot():e.pos>t.ms-3e3)await advance();return}
  if(dz.vu)return await advance();
  if(age>6e3&&!dz.essai){dz.essai=1;NATIF.media('deezer.android.app',bon?'play':'cherche',t.title+' '+t.artists[0]);return}
  if(age>18e3){t.noDz=Date.now();toast("Deezer n'a pas lancé « "+t.title+" ». On passe au suivant.");await advance()}else setPos(0)}
@@ -173,6 +178,6 @@ let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polli
  }catch(e){if(!e.soft)err=e.message}finally{polling=false;draw()}}
 let lock;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(running)wake();draw()}});
-setInterval(()=>{if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<1300)advance();else if(Date.now()-lastPoll>(left<4e3||left>25e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
+setInterval(()=>{if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finTot())advance();else if(Date.now()-lastPoll>(left<4e3||left>25e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
  if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()},1000);
 

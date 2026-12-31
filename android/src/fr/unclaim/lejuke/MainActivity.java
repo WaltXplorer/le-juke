@@ -6,6 +6,8 @@ import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -35,10 +37,13 @@ public class MainActivity extends Activity {
     // Domaine réservé par Google aux fichiers embarqués : rien ne part sur le réseau.
     static final String HOTE = "appassets.androidplatform.net";
     WebView web;
+    Fondu son;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(0x80); // écran toujours allumé
+        son = new Fondu();
+        son.retablir();
         web = new WebView(this);
         web.setBackgroundColor(0xff0a0d14);
         WebSettings s = web.getSettings();
@@ -80,7 +85,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() { web.evaluateJavascript("window.retour&&retour()", null); }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { son.retablir(); web.destroy(); super.onDestroy(); }
 
     boolean dehors(Uri u) {
         try { startActivity(new Intent("android.intent.action.VIEW", u).addFlags(0x10000000)); return true; }
@@ -101,6 +106,44 @@ public class MainActivity extends Activity {
             return true;
         }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
+    }
+
+    /** Baisse et remonte le volume en douceur. Le volume d'origine est noté, pour être rétabli quoi qu'il arrive. */
+    class Fondu {
+        final AudioManager am = (AudioManager) getSystemService("audio");
+        final SharedPreferences memo = getSharedPreferences("son", 0);
+        final Handler h = new Handler(Looper.getMainLooper());
+        int origine = memo.getInt("origine", -1);
+
+        void volume(int v) {
+            try { am.setStreamVolume(3, v, 0); } catch (RuntimeException e) { /* refusé en mode Ne pas déranger */ }
+        }
+
+        void retablir() {
+            h.removeCallbacksAndMessages(null);
+            if (origine >= 0) volume(origine);
+            noter(-1);
+        }
+
+        void noter(int v) { origine = v; memo.edit().putInt("origine", v).apply(); }
+
+        void lancer(boolean monter, int ms) {
+            h.removeCallbacksAndMessages(null);
+            if (am.isVolumeFixed()) return;
+            int ici = am.getStreamVolume(3);
+            if (!monter && origine < 0) noter(ici);
+            if (origine < 0) return;
+            final int but = monter ? origine : 0;
+            int pas = Math.abs(but - ici);
+            if (ms <= 0 || pas == 0) volume(but);
+            else for (int i = 1; i <= pas; i++) {
+                final int v = but > ici ? ici + i : ici - i;
+                h.postDelayed(new Runnable() { @Override public void run() { volume(v); } }, (long) ms * i / pas);
+            }
+            // À la fin d'une montée on oublie le volume noté ; après une baisse, on remonte tout seul au bout de 12 s.
+            final boolean monte = monter;
+            h.postDelayed(new Runnable() { @Override public void run() { if (monte) noter(-1); else lancer(true, 800); } }, monter ? ms + 50 : ms + 12000);
+        }
     }
 
     /** Fonctions appelées par l'interface sous le nom « Natif ». */
@@ -205,6 +248,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String nom() {
             try { String n = Settings.Global.getString(getContentResolver(), "device_name"); return n == null ? "" : n; }
             catch (RuntimeException e) { return ""; }
+        }
+
+        @JavascriptInterface public void fondu(final boolean monter, final int ms) {
+            runOnUiThread(new Runnable() { @Override public void run() { son.lancer(monter, Math.min(ms, 5000)); } });
         }
 
         @JavascriptInterface public String modele() { return Build.MODEL; }
