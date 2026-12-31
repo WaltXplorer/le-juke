@@ -10,10 +10,10 @@ const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(
 
 /* ---------- État enregistré sur la tablette ---------- */
 const KEY='lejuke1';
-function fresh(){if(NATIF)return{pin:'',clientId:'',device:'sdk',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+function fresh(){if(NATIF)return{pin:'',clientId:'',device:'sdk',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
  return{pin:'',clientId:'',device:'sdk',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
  sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
- pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
+ pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},opt:{deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
 let st;try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(st?.playlists){const f=fresh();st={...f,...st,opt:{...f.opt,...st.opt}}}else st=fresh();
 if(NATIF){const d=st.playlists.filter(p=>p.from==='demo').map(p=>p.id);if(d.length){const ok=i=>!d.includes(i);st.playlists=st.playlists.filter(p=>ok(p.id));st.def.pl=st.def.pl.filter(ok);if(!ok(st.fallback))st.fallback=st.playlists[0]?.id||'';st.slots=st.slots.filter(s=>{const n=s.pl.length;s.pl=s.pl.filter(ok);return s.mode==='sug'||s.pl.length||!n});if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id]}const f=t=>t?.uri?.startsWith('demo:');st.sugs=st.sugs.filter(s=>!f(s.t));st.recent=st.recent.filter(x=>!f(x.t));if(f(st.cur?.t))st.cur=null;if(f(st.lock?.t))st.lock=null}
@@ -22,7 +22,7 @@ function mix(p){p.order=p.tracks.map((_,i)=>i);if(p.shuffle)for(let i=p.order.le
 
 /* ---------- Règles ---------- */
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[(\[](feat|ft|with|avec|remaster|\d{4} remaster)[^)\]]*[)\]]/g,'').replace(/ - .*(remaster|radio edit|single version).*/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const key=t=>norm(t.title)+'|'+norm(t.artists[0]);
+const cles=new WeakMap,key=t=>{let k=cles.get(t);if(!k)cles.set(t,k=norm(t.title)+'|'+norm(t.artists[0]));return k};
 /* Reconnaît la même chanson d'un catalogue ou d'un album à l'autre. « 5.5.5 (feat. X) » vaut « 555 », mais un live ou un remix reste à part. */
 const VERSION=/\b(live|remix|mix|bootleg|acoustic|acoustique|piano|instrumental|karaoke|sped up|slowed|nightcore|demo|extended|reprise|cover|a cappella|orchestral)\b/;
 const empreintes=new Map;
@@ -45,6 +45,9 @@ function program(now){if(st.over&&st.over.until>now)return{...st.over,end:hm(st.
 const isPrio=s=>s.prio||hit(s.t,'prio');
 const ranked=l=>l.filter(s=>s.ok&&!banned(s.t)).sort((x,y)=>!!y.next-!!x.next||isPrio(y)-isPrio(x)||(st.opt.votes?y.votes-x.votes:0)||x.at-y.at);
 function fromPl(c,ids,now){const pls=ids.map(i=>st.playlists.find(p=>p.id===i)).filter(p=>p?.tracks.length);if(!pls.length)return;const last=c.recent[0]?.k;
+ /* Les votes avancent un morceau dans sa playlist, sans changer la place laissée aux suggestions. */
+ if(st.opt.votes&&Object.keys(c.plv).length){let b;for(const p of pls)for(const t of p.tracks){const k=key(t),v=c.plv[k];if(v&&(!b||v.n>b.v.n||(v.n===b.v.n&&v.at<b.v.at))&&!t.dead&&!banned(t)&&k!==last&&!c.recent.some(r=>r.k===k&&r.at>now-st.opt.gap*6e4))b={t,k,v,p}}
+  if(b){delete c.plv[b.k];return{t:b.t,src:b.p.name,v:b.v.n}}}
  for(const relax of[0,1])for(let j=0;j<pls.length;j++){const p=pls[(c.turn+j)%pls.length],n=p.tracks.length,o=p.order;
   for(let i=0;i<n;i++){const at=((c.pos[p.id]||0)+i)%n,t=p.tracks[o[at]],k=t&&key(t);if(!t||t.dead||banned(t)||(k===last&&n>1))continue;if(!relax&&c.recent.some(r=>r.k===k&&r.at>now-st.opt.gap*6e4))continue;
    c.pos[p.id]=at+1;c.turn++;return{t,src:p.name}}}}
@@ -57,13 +60,20 @@ function take(c,now){const m=program(now),s=ranked(c.sugs)[0],ok=(it)=>{c.recent
  p=fromPl(c,[st.fallback],now)||fromPl(c,st.playlists.map(p=>p.id),now);if(p){c.since++;return ok(p)}
  if(s)return sug();
  const r=[...c.recent].reverse().find(r=>r.t&&!r.t.dead&&!banned(r.t));return r?ok({t:r.t,src:'Déjà passé'}):null}
-function preview(n){const c={sugs:[...st.sugs],pos:{...st.pos},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()):0);
+function preview(n){const c={sugs:[...st.sugs],pos:{...st.pos},plv:{...st.plv},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()):0);
  if(st.lock){out.push({...st.lock,at});at+=st.lock.t.ms}
  while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at+=it.t.ms||2e5}return out}
 function suggest(t,who){if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&meme(st.cur.t,t))return'Il passe en ce moment !';if(st.lock&&meme(st.lock.t,t))return'Il passe juste après !';
  const s=st.sugs.find(s=>meme(s.t,t));if(s)return st.opt.votes?vote(s):'Déjà dans la file !';
  const r=st.recent.find(r=>r.t&&meme(r.t,t)&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
  st.sugs.push({id:uid(),t,who:who||'',votes:1,at:Date.now(),ok:!st.opt.moderate});save();return st.opt.moderate?'Suggestion envoyée. Elle attend une validation.':'C’est ajouté !'}
+/* Retrouve une chanson dans la playlist du moment, même écrite autrement. */
+const index=new Map;function dansPl(t){if(!st.opt.votes)return null;const m=program(Date.now());if(m.mode==='sug')return null;const e=empreinte(t);
+ for(const id of m.pl){const p=st.playlists.find(p=>p.id===id);if(!p)continue;let x=index.get(id);if(!x||x.tr!==p.tracks||x.n!==p.tracks.length){x={tr:p.tracks,n:p.tracks.length,m:new Map};for(const u of p.tracks){const f=empreinte(u),k=f.base+'|'+f.v;x.m.has(k)?x.m.get(k).push(u):x.m.set(k,[u])}index.set(id,x)}
+  const u=x.m.get(e.base+'|'+e.v)?.find(u=>!u.dead&&meme(u,t));if(u)return u}return null}
+const nbVoix=t=>st.plv[key(t)]?.n||0;
+function votePl(t){const k=key(t);if(running&&st.cur&&meme(st.cur.t,t))return'Elle passe en ce moment !';if(st.lock&&meme(st.lock.t,t))return'Elle passe juste après !';const r=st.recent.find(r=>r.k===k&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passée à '+hm(r.at)+'. Réessaie plus tard.';
+ if(Date.now()-(voted[k]||0)<3e4)return'Vote déjà compté. Attends un peu avant de revoter.';voted[k]=Date.now();const v=st.plv[k];st.plv[k]={n:(v?.n||0)+1,at:v?.at||Date.now()};save();return'+1 pour '+t.title}
 const voted={};function vote(s){if(Date.now()-(voted[s.id]||0)<3e4)return'Vote déjà compté. Attends un peu avant de revoter.';voted[s.id]=Date.now();s.votes++;save();return'+1 pour '+s.t.title}
 
 /* ---------- Spotify ---------- */
