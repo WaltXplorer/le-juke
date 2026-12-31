@@ -12,6 +12,11 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,6 +34,10 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.Socket;
+import java.net.URL;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.SynchronousQueue;
@@ -44,12 +53,16 @@ public class MainActivity extends Activity {
     static final String HOTE = "appassets.androidplatform.net";
     WebView web;
     Fondu son;
-    Serveur serveur;
-    final ConcurrentHashMap<String, SynchronousQueue<String>> attentes = new ConcurrentHashMap<String, SynchronousQueue<String>>();
-    final AtomicInteger numero = new AtomicInteger();
+    // Communs à toutes les ouvertures de l'écran : le serveur garde ainsi le même port quand Android recrée l'activité.
+    static Serveur serveur;
+    static volatile MainActivity ici;
+    static final ConcurrentHashMap<String, SynchronousQueue<String>> attentes = new ConcurrentHashMap<String, SynchronousQueue<String>>();
+    static final AtomicInteger numero = new AtomicInteger();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        ici = this;
+        Voisins.wifi = new Wifi();
         getWindow().addFlags(0x80); // écran toujours allumé
         son = new Fondu();
         son.retablir();
@@ -94,17 +107,31 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() { web.evaluateJavascript("window.retour&&retour()", null); }
 
-    @Override protected void onDestroy() { ferme(); son.retablir(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (ici == this) { ici = null; ferme(); } son.retablir(); web.destroy(); super.onDestroy(); }
 
     /** Fait répondre l'interface à une demande venue d'un autre appareil. */
-    class Relais implements Serveur.Source {
-        @Override public InputStream fichier(String chemin) throws IOException { return getAssets().open("www" + chemin); }
+    static class Relais implements Serveur.Source {
+        @Override public InputStream fichier(String chemin) throws IOException {
+            MainActivity a = ici;
+            if (a == null) throw new IOException("écran fermé");
+            return a.getAssets().open("www" + chemin);
+        }
+
+        @Override public String carte() {
+            MainActivity a = ici;
+            JSONObject o = new JSONObject();
+            try { o.put("juke", 1); if (a != null) { o.put("id", a.identite()); o.put("n", a.nomAppareil()); } }
+            catch (JSONException e) { return "{\"juke\":1}"; }
+            return o.toString();
+        }
 
         @Override public String demande(final String corps, final String ip) {
             final String id = "r" + numero.incrementAndGet();
             SynchronousQueue<String> q = new SynchronousQueue<String>();
             attentes.put(id, q);
-            js("window.serveur&&serveur('" + id + "'," + JSONObject.quote(corps) + "," + JSONObject.quote(ip) + ")");
+            MainActivity a = ici;
+            if (a == null) return null;
+            a.js("window.serveur&&serveur('" + id + "'," + JSONObject.quote(corps) + "," + JSONObject.quote(ip) + ")");
             try { return q.poll(40, TimeUnit.SECONDS); }
             catch (InterruptedException e) { return null; }
             finally { attentes.remove(id); }
@@ -115,7 +142,44 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript(code, null); } });
     }
 
-    synchronized void ferme() {
+    /** Numéro tiré au hasard, pour retrouver cette tablette même si son adresse change. */
+    synchronized String identite() {
+        SharedPreferences p = getSharedPreferences("juke", 0);
+        String i = p.getString("id", "");
+        if (i.isEmpty()) p.edit().putString("id", i = java.util.UUID.randomUUID().toString()).apply();
+        return i;
+    }
+
+    String nomAppareil() {
+        try { String n = Settings.Global.getString(getContentResolver(), "device_name"); return n == null || n.isEmpty() ? Build.MODEL : n; }
+        catch (RuntimeException e) { return Build.MODEL; }
+    }
+
+    /** Force le passage par le Wi-Fi, même si Android préfère la 4G ou un VPN. */
+    class Wifi implements Voisins.Porte {
+        Network reseau() {
+            try {
+                ConnectivityManager g = (ConnectivityManager) getSystemService("connectivity");
+                for (Network n : g.getAllNetworks()) {
+                    NetworkCapabilities c = g.getNetworkCapabilities(n);
+                    if (c != null && c.hasTransport(1) && !c.hasTransport(4)) return n;
+                }
+            } catch (RuntimeException e) { /* on garde la route habituelle */ }
+            return null;
+        }
+        @Override public String adresse() {
+            try {
+                Network n = reseau();
+                LinkProperties l = n == null ? null : ((ConnectivityManager) getSystemService("connectivity")).getLinkProperties(n);
+                if (l != null) for (LinkAddress a : l.getLinkAddresses()) if (a.getAddress() instanceof Inet4Address) return a.getAddress().getHostAddress();
+            } catch (RuntimeException e) { /* les autres méthodes prennent le relais */ }
+            return null;
+        }
+        @Override public Socket prise() throws IOException { Network n = reseau(); return n == null ? new Socket() : n.getSocketFactory().createSocket(); }
+        @Override public HttpURLConnection ouvre(URL u) throws IOException { Network n = reseau(); return (HttpURLConnection) (n == null ? u.openConnection() : n.openConnection(u)); }
+    }
+
+    static synchronized void ferme() {
         if (serveur != null) serveur.ferme();
         serveur = null;
     }
@@ -276,7 +340,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean dessus() { return Settings.canDrawOverlays(MainActivity.this); }
 
         @JavascriptInterface public void reglage(String quoi) {
-            Intent i = "dessus".equals(quoi) ? new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:fr.unclaim.lejuke"))
+            Intent i = "bluetooth".equals(quoi) ? new Intent("android.settings.BLUETOOTH_SETTINGS") : "dessus".equals(quoi) ? new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:fr.unclaim.lejuke"))
                                              : new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
             try { startActivity(i); } catch (RuntimeException e) { /* écran absent sur cette tablette */ }
         }
@@ -301,7 +365,7 @@ public class MainActivity extends Activity {
 
         /** Ouvre ou ferme le partage sur le Wi-Fi. Renvoie l'adresse à donner aux autres, ou vide. */
         @JavascriptInterface public String partage(boolean ouvert) {
-            synchronized (MainActivity.this) {
+            synchronized (MainActivity.class) {
                 if (!ouvert) { ferme(); return ""; }
                 try { if (serveur == null) serveur = new Serveur(new Relais()); } catch (IOException e) { return ""; }
                 String ip = Voisins.moi();
@@ -314,6 +378,11 @@ public class MainActivity extends Activity {
             if (q == null) return;
             try { q.offer(json, 3, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
+
+        /** Adresse de cet appareil sur le Wi-Fi, ou vide. */
+        @JavascriptInterface public String monIp() { String i = Voisins.moi(); return i == null ? "" : i; }
+
+        @JavascriptInterface public String carte() { return identite(); }
 
         /** Télécommande : envoie une demande à la tablette qui joue. */
         @JavascriptInterface public void demande(final String id, final String hote, final String corps) {

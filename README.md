@@ -12,13 +12,15 @@ Le jukebox de la soirée, pour tablette Android. Les invités cherchent, propose
 
 ## Plusieurs appareils
 
-Une tablette joue la musique. Dans Admin, Réglages, active « Ouvrir aux autres appareils ». Les autres, sur le même Wi-Fi, ouvrent l'appli et choisissent « Il commande une autre tablette », ou scannent le QR code dans un navigateur (iPhone et ordinateur compris). Les invités cherchent, proposent et votent ; l'admin demande le code.
+Une tablette joue la musique. Touche « Relier un téléphone », à l'accueil ou dans l'admin. Les autres, sur le même Wi-Fi, ouvrent l'appli et choisissent « Il commande une autre tablette », ou scannent le QR code dans un navigateur (iPhone et ordinateur compris). Les invités cherchent, proposent et votent ; l'admin demande le code.
+
+La musique sort de la tablette, ou d'un autre appareil Spotify : bouton « Son » dans En direct.
 
 Le Wi-Fi doit laisser les appareils se voir : les réseaux « invité » le bloquent souvent. Les échanges ne sont pas chiffrés, réserve ça à un Wi-Fi de confiance.
 
 ## Revenir à la version 3.3
 
-[Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la 4.0 avant, ce qui efface les réglages.
+[Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.
 
 ## Spotify ou Deezer ?
 

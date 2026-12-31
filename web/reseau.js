@@ -21,8 +21,8 @@ const INVITE={
  voteSug(id,qui){const s=SUG(id);if(!s||!st.opt.votes)throw Error('Cette chanson n’est plus dans la liste.');const m=vote(s,qui);return{ok:m[0]==='+',m,at:quand(s.t)}},
  votePl(x,qui){if(!st.opt.votes)throw Error('Les votes sont coupés.');const t=T(x),m=votePl(t,qui);return{ok:m[0]==='+',m,at:quand(t)}}};
 const CMD={...INVITE,
- async lecture(q){if(q==='start'||(q==='toggle'&&!running))await start();else if(q==='toggle')await toggle();else if(q==='skip')await advance();if(err)throw Error(err)},
- volume(p){NATIF?.regleVolume?.(Math.max(0,Math.min(100,Math.round(+p)||0)))},
+ async lecture(q){if(q==='start'||(q==='toggle'&&!running))await start();else if(q==='toggle')await toggle();else if(q==='skip')await advance();if(err)throw Object.assign(Error(err),{code:errC})},
+ async volume(p){p=Math.max(0,Math.min(100,Math.round(+p)||0));if(st.device==='sdk')NATIF?.regleVolume?.(p);else{extVol=p;await api('PUT','/me/player/volume'+await dev()+'&volume_percent='+p)}},
  async regle(type,mode,x,artiste){if(!['artist','track'].includes(type)||!['ban','prio'].includes(mode))return;addRule(type,mode,x?T(x):null,artiste?texte(artiste,80):undefined);await sauteInterdit()},
  regleDel(id){st.rules=st.rules.filter(r=>r.id!==id)},
  sugAct(id,a){const s=SUG(id);if(!s)throw Error('Cette suggestion n’est plus là.');if(a==='okay')s.ok=true;else if(a==='prio')s.prio=!s.prio;else if(a==='del')st.sugs=st.sugs.filter(x=>x!==s)},
@@ -56,8 +56,10 @@ const CMD={...INVITE,
  plPlus(id,x){const p=LISTE(id),t=T(x);if(!p)return;if(p.tracks.some(u=>key(u)===key(t)))throw Error('Déjà dans la playlist.');p.tracks=[...p.tracks,{...t}];p.order.push(p.tracks.length-1)},
  plMoins(id,k){const p=LISTE(id),i=p?p.tracks.findIndex(t=>key(t)===k):-1;if(i<0)return;p.tracks=p.tracks.filter((_,n)=>n!==i);p.order=p.order.filter(n=>n!==i).map(n=>n>i?n-1:n)},
  plOrdre(id,k,avant,apres){const p=LISTE(id);if(!p)return;const l=[...p.tracks];trie(l,k,avant,key,apres);p.tracks=l;if(!p.shuffle)mix(p)},
- async devs(){return(await api('GET','/me/player/devices')).devices.filter(d=>d.id).map(d=>({id:d.id,name:d.name}))},
- device(id){st.device=texte(id,120)||'sdk';appId=null}};
+ async devs(){const l=await listeDev(),m=NATIF?lesMiens(l):l.filter(d=>d.id===sdkId),moi=m.length===1?m[0].id:'';return{moi,l:l.map(d=>({id:d.id,name:d.name,type:d.type||'',actif:!!d.is_active}))}},
+ /* Change la sortie du son, tout de suite si la musique joue. Avec moi, on apprend sous quel nom la tablette apparaît dans Spotify. */
+ async device(id,nom,moi){id=texte(id,120)||'sdk';nom=texte(nom,80);const av={device:st.device,sortie:st.sortie,ici:st.ici,iciId:st.iciId},avId=appId;if(moi){id='sdk';st.ici=nom;st.iciId=texte(moi,120)}st.device=id;st.sortie=id==='sdk'?'':nom;extVol=null;appId=moi?st.iciId:id==='sdk'?null:id;memo.clear();
+  if(!tok||!running||st.cur?.via!=='sp')return false;try{const d=decodeURIComponent((await dev()).slice(11));grace=Date.now()+6e3;await api('PUT','/me/player',{device_ids:[d],play:!paused});return true}catch(e){if(e.code!=='ici'){Object.assign(st,av);appId=avId}throw e}}};
 const propreProg=d=>({mode:['mix','sug','pl'].includes(d.mode)?d.mode:'mix',pl:(d.pl||[]).filter(LISTE),n:Math.max(1,Math.min(15,+d.n||3))});
 
 /* ---------- La tablette répond aux autres appareils ---------- */
@@ -65,17 +67,19 @@ const DIRECT=['sugs','file','rdv','playlists','slots','def','over','fallback','r
 const parts={};let vers=Date.now();
 function morceaux(vues){if(sale){sale=false;for(const k of DIRECT){const j=JSON.stringify(st[k]??null);if(parts[k]?.j!==j)parts[k]={j,v:++vers}}}
  const s={};for(const k of DIRECT)if(!(vues>=parts[k].v))s[k]=JSON.parse(parts[k].j);return{v:vers,s}}
-const vivant=()=>({running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:NATIF?.volume?.()??null,importe,nom:NATIF?.nom?.()||'',h:Date.now()});
+const nomIci=()=>NATIF?.nom?.()||NATIF?.modele?.()||'Cette tablette';
+const vivant=admin=>({...(admin&&{device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
 const essais={};
 /* Appelée par la partie Android pour chaque requête. Répond toujours, même en cas d'erreur. */
+const relies={},combien=()=>Object.values(relies).filter(t=>t>Date.now()-3e4).length;
 window.serveur=async(id,corps,ip)=>{let o={};try{const d=JSON.parse(corps),c=String(d.c),a=Array.isArray(d.a)?d.a:[],admin=typeof d.j==='string'&&d.j.length>20&&st.jetons.includes(d.j);
   if(!st.opt.reseau)throw Error('Cette tablette n’est pas ouverte aux autres appareils.');
-  if(c==='entre'){const e=essais[ip]??={n:0,t:0};if(Date.now()-e.t>6e4)e.n=0;if(!st.pin)throw Error('Choisis d’abord un code admin sur la tablette.');if(e.n>=5)throw Error('Trop d’essais. Attends une minute.');e.t=Date.now();if(String(a[0])!==st.pin){e.n++;throw Error('Ce n’est pas le bon code.')}e.n=0;const j=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');st.jetons=[...st.jetons,j].slice(-30);save();o.r=j}
+  relies[ip]=Date.now();if(c==='entre'){const e=essais[ip]??={n:0,t:0};if(Date.now()-e.t>6e4)e.n=0;if(!st.pin)throw Error('Choisis d’abord un code admin sur la tablette.');if(e.n>=5)throw Error('Trop d’essais. Attends une minute.');e.t=Date.now();if(String(a[0])!==st.pin){e.n++;throw Error('Ce n’est pas le bon code.')}e.n=0;const j=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');st.jetons=[...st.jetons,j].slice(-30);save();o.r=j}
   else if(Object.hasOwn(INVITE,c)){const n={cherche:1,suggere:2,voteSug:1,votePl:1}[c]||0;const p=a.slice(0,n).map(x=>{if(x&&typeof x==='object'){if(typeof x.ref!=='string')throw Error('Demande refusée.');return{ref:x.ref}}return texte(x,200)});o.r=await INVITE[c](...p,...Array(Math.max(0,n-a.length)).fill(undefined),...(c==='etat'||c==='cherche'?[]:[ip]))}
   else if(Object.hasOwn(CMD,c)){if(!admin)throw Object.assign(Error('Il faut le code admin.'),{code:'admin'});o.r=await CMD[c](...a.slice(0,5))}
   else throw Error('Commande inconnue.');
   if(c!=='etat'&&c!=='cherche'){save();draw()}o.admin=admin;Object.assign(o,morceaux(+d.v||0))}catch(e){o.e=e.message||'Erreur';if(e.code)o.code=e.code}
- o.r??=null;o.h=vivant();PONT.repond(id,JSON.stringify(o))};
+ o.r??=null;o.h=vivant(o.admin);PONT.repond(id,JSON.stringify(o))};
 let adresse='';
 /* Ouvre ou ferme le partage selon le réglage, et suit les changements d'adresse Wi-Fi. */
 function reseau(){if(!NATIF?.partage)return;const a=NATIF.partage(!!st.opt.reseau)||'';if(a!==adresse){adresse=a;draw()}}
@@ -84,13 +88,22 @@ if(!TELE&&NATIF?.partage){setTimeout(reseau,0);setInterval(reseau,5e3)}
 /* ---------- Les autres appareils parlent à la tablette ---------- */
 let jeton='';try{jeton=localStorage.getItem('lejuke_jeton')||''}catch{}
 let vuV=0,perdu=0,pret_=false,echo=Promise.resolve();
-const poste=corps=>document.documentElement.hasAttribute('data-tele')?Promise.race([fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:corps}).then(r=>r.text()),dors(45e3).then(()=>'')]):new Promise(ok=>{const id=uid();attend[id]=ok;setTimeout(()=>{if(attend[id]){delete attend[id];ok('')}},45e3);PONT.demande(id,ROLE.hote,corps)});
+const poste=(corps,ms)=>document.documentElement.hasAttribute('data-tele')?Promise.race([fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:corps}).then(r=>r.text()),dors(ms).then(()=>'!lent')]):new Promise(ok=>{const id=uid();attend[id]=ok;setTimeout(()=>{if(attend[id]){delete attend[id];ok('!lent')}},ms);PONT.demande(id,ROLE.hote,corps)});
 const allege=x=>x&&typeof x==='object'&&x.title&&x.artists?{ref:refDe(x)}:x;
-async function envoie(c,a=[]){let o;try{const x=await poste(JSON.stringify({c,a:a.map(allege),j:jeton,v:vuV}));o=JSON.parse(x)}catch{o=null}
- if(!o){perdu++;draw();throw Object.assign(Error('La tablette ne répond pas. Vérifie que tu es sur le même Wi-Fi.'),{reseau:1})}
+/* Dit ce qui coince vraiment, plutôt que « ça ne marche pas ». */
+let souci='';function raison(x,hote){const moi=PONT?.monIp?.()??null,t=String(hote||'').split(':')[0],r=i=>i.split('.').slice(0,3).join('.');
+ if(moi==='')return'Cet appareil n’est pas connecté au Wi-Fi.';if(moi&&t&&r(moi)!==r(t))return`Les deux appareils ne sont pas sur le même Wi-Fi : celui-ci est en ${moi}, la tablette en ${t}.`;
+ if(x==='!refus')return'La tablette est bien là, mais Le Juke n’y est pas ouvert aux autres appareils. Dessus, touche « Relier un téléphone ».';
+ if(x==='!lent'||x==='!503')return'La tablette répond trop lentement. Garde Le Juke affiché à l’écran dessus.';
+ return'Le Wi-Fi ne laisse pas passer la demande. Vérifie que la tablette est allumée. Si elle l’est, la box isole les appareils : évite le réseau « invité », ou connecte ce téléphone au partage de connexion de la tablette.'}
+const lisVoisins=async()=>{if(!PONT?.voisins)return[];const id=uid(),x=await new Promise(ok=>{attend[id]=ok;setTimeout(()=>{delete attend[id];ok('[]')},32e3);PONT.voisins(id)});try{return JSON.parse(x||'[]').map(v=>{const[h,c]=String(v).split('\n');let o={};try{o=JSON.parse(c)||{}}catch{}return{h,id:texte(o.id,60),n:texte(o.n,60)}})}catch{return[]}};
+/* L'adresse d'une tablette change parfois avec le Wi-Fi : on la retrouve grâce à son numéro. */
+let cherche_=false;async function retrouve(){if(cherche_||!ROLE?.id)return;cherche_=true;try{const v=(await lisVoisins()).find(v=>v.id===ROLE.id);if(v&&v.h!==ROLE.hote){ROLE.hote=v.h;localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}}catch{}finally{cherche_=false}}
+async function envoie(c,a=[]){let o,x='';try{x=await poste(JSON.stringify({c,a:a.map(allege),j:jeton,v:vuV}),c==='etat'?9e3:45e3);o=JSON.parse(x)}catch{o=null}
+ if(!o){perdu++;souci=raison(x,ROLE?.hote||location.host);if(PONT&&perdu%6===3)retrouve();draw();throw Object.assign(Error(souci),{reseau:1})}
  perdu=0;pret_=true;if(o.s&&!(o.v<vuV)){vuV=o.v;for(const k in o.s)st[k]=o.s[k]??(k==='over'||k==='cur'||k==='lock'||k==='avant'?null:st[k])}
- if(o.h){H=o.h;running=H.running;paused=H.paused;err=H.err||'';importe=H.importe||'';setPos(H.pos)}
- if(o.code==='admin'&&jeton){jeton='';try{localStorage.removeItem('lejuke_jeton')}catch{}}draw();if(o.e)throw Error(o.e);return o.r}
+ if(o.h){H=o.h;if(H.jid&&ROLE?.hote&&ROLE.id!==H.jid){ROLE.id=H.jid;try{localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}catch{}}running=H.running;paused=H.paused;err=H.err||'';importe=H.importe||'';setPos(H.pos)}
+ if(o.code==='admin'&&jeton){jeton='';try{localStorage.removeItem('lejuke_jeton')}catch{}}draw();if(o.e)throw Object.assign(Error(o.e),{code:o.code});return o.r}
 /* Point d'entrée unique des écrans : ici, ou à travers le Wi-Fi. */
 async function faire(c,...a){if(TELE)return envoie(c,a);const r=await CMD[c](...a);save();return r}
 const garde_=j=>{jeton=j;try{localStorage.setItem('lejuke_jeton',j)}catch{}};

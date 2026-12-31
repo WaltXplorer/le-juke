@@ -12,8 +12,8 @@ const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(
 
 /* ---------- État enregistré sur la tablette ---------- */
 const KEY='lejuke1';
-function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],opt:{reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
- return{pin:'',clientId:'',device:'sdk',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
+function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],opt:{reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+ return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
  sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
  pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],opt:{reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
 let st;if(!TELE)try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
@@ -111,7 +111,7 @@ let waitUntil=0;async function api(m,path,body,again){if(Date.now()<waitUntil)th
 const spT=t=>({uri:t.uri,isrc:t.external_ids?.isrc,title:t.name,artists:t.artists.map(a=>a.name),album:t.album?.name,img:(t.album?.images||[]).at(-2)?.url||t.album?.images?.[0]?.url,ms:t.duration_ms,explicit:t.explicit});
 /* Deezer ne joue que dans l'appli Android, quand il est activé et que la tablette n'est pas bloquée. */
 let dzMem=0,dzQuand=0;const dzLa=()=>{if(Date.now()-dzQuand>8e3){dzMem=NATIF.installe('deezer.android.app');dzQuand=Date.now()}return dzMem};
-const deezerOK=()=>!!(NATIF&&st.opt.deezer&&!kiosk&&dzLa()),reel=()=>TELE?!!H.reel:!!tok||deezerOK(),aSp=()=>TELE?!!H.tok:!!tok;let H={};
+const deezerOK=()=>!!(NATIF&&st.opt.deezer&&st.device==='sdk'&&!kiosk&&dzLa()),reel=()=>TELE?!!H.reel:!!tok||deezerOK(),aSp=()=>TELE?!!H.tok:!!tok;let H={};
 const dzT=t=>({dz:t.id,isrc:t.isrc,title:t.title,artists:[t.artist.name],album:t.album?.title,img:t.album?.cover_medium,ms:t.duration*1e3,explicit:!!t.explicit_lyrics});
 const nus=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),FAUX=/karaoke|tribute|made famous|in the style of|originally performed|8d audio|sped up|slowed|nightcore|lullaby|ringtone|instrumental version|cover version/;
 const memo=new Map;
@@ -136,11 +136,18 @@ let sdk,sdkId,sdkErr='';function loadSdk(){if(NATIF||!tok||sdk||$('#sdkjs'))retu
   for(const[k,m]of[['initialization_error','Ce navigateur ne peut pas jouer Spotify. Choisis un autre appareil dans Réglages.'],['authentication_error','Reconnecte Spotify dans Réglages.'],['account_error','Il faut un compte Spotify Premium.']])sdk.addListener(k,()=>{sdkErr=m;draw()});sdk.connect()};
  const s=document.createElement('script');s.id='sdkjs';s.src='https://sdk.scdn.co/spotify-player.js';s.onerror=()=>{sdkErr='Le lecteur Spotify ne s’est pas chargé.';s.remove()};document.head.append(s)}
 const tel=d=>d.id&&!d.is_restricted&&/tablet|smartphone/i.test(d.type);
-/* Dans l'appli Android, c'est l'appli Spotify de la tablette qui joue. On la retrouve parmi les appareils, sinon on l'ouvre. */
-let appId,ouvertA=0;async function trouve(){for(let i=0;i<2;i++){const l=(await api('GET','/me/player/devices')).devices.filter(tel),n=[NATIF.nom(),NATIF.modele()].map(norm).filter(Boolean),d=l.find(d=>n.includes(norm(d.name)))||(l.length===1?l[0]:null);
- if(d)return appId=d.id;if(l.length>1)throw Error('Plusieurs appareils Spotify sont ouverts. Choisis le bon dans Réglages.');if(i||Date.now()-ouvertA<6e4)break;ouvertA=Date.now();if(!NATIF.spotify())throw Error("Installe l'appli Spotify sur la tablette et connecte-la au même compte.");await new Promise(r=>setTimeout(r,7e3))}
+/* Où sort le son : 'sdk' désigne la tablette elle-même (son appli Spotify), sinon l'appareil Spotify choisi. On ne devine jamais entre plusieurs téléphones. */
+let appId,ouvertA=0,extVol=null;const listeDev=async()=>(await api('GET','/me/player/devices')).devices.filter(d=>d.id&&!d.is_restricted);
+const lesMiens=l=>{const x=l.filter(d=>d.id===st.iciId);if(x.length)return x;const n=[st.ici,NATIF?.nom?.(),NATIF?.modele?.()].filter(Boolean).map(norm);return l.filter(d=>tel(d)&&n.includes(norm(d.name)))};
+async function trouve(){let l=await listeDev();
+ if(st.device!=='sdk'){const d=l.find(d=>d.id===st.device)||l.find(d=>d.name===st.sortie);if(!d)throw Object.assign(Error(`« ${st.sortie||'La sortie choisie'} » n’est plus joignable. Rallume-la, ou choisis où sort le son.`),{code:'son'});st.device=d.id;extVol=d.supports_volume===false?null:d.volume_percent??null;return appId=d.id}
+ let m=lesMiens(l);if(m.length===1)return appId=m[0].id;const avant=new Set(l.map(d=>d.id));
+ if(Date.now()-ouvertA>6e4){ouvertA=Date.now();if(!NATIF.spotify())throw Error("Installe l'appli Spotify sur la tablette et connecte-la au même compte.");await dors(7e3);l=await listeDev();m=lesMiens(l);if(m.length===1)return appId=m[0].id;
+  /* L'appareil apparu quand on a ouvert Spotify ici est forcément le nôtre. */
+  const neufs=l.filter(d=>tel(d)&&!avant.has(d.id));if(!m.length&&neufs.length===1){st.ici=neufs[0].name;st.iciId=neufs[0].id;return appId=neufs[0].id}}
+ if(l.some(tel))throw Object.assign(Error('Dis-moi d’abord où doit sortir le son.'),{code:'ici'});
  throw Error("Ouvre l'appli Spotify sur la tablette, puis reviens ici et relance.")}
-async function dev(){if(st.device!=='sdk')return'?device_id='+encodeURIComponent(st.device);if(NATIF)return'?device_id='+(appId||await trouve());if(!sdkId)throw Object.assign(Error(sdkErr||'Le lecteur Spotify démarre. Réessaie dans quelques secondes.'),{soft:!sdkErr});return'?device_id='+sdkId}
+async function dev(){if(st.device==='sdk'&&!NATIF){if(!sdkId)throw Object.assign(Error(sdkErr||'Le lecteur Spotify démarre. Réessaie dans quelques secondes.'),{soft:!sdkErr});return'?device_id='+sdkId}return'?device_id='+encodeURIComponent(appId||await trouve())}
 
 /* ---------- Import de playlists ---------- */
 function jsonp(url){return new Promise((ok,no)=>{const n='dz'+uid(),s=document.createElement('script'),end=()=>{clearTimeout(t);delete window[n];s.remove()},t=setTimeout(()=>{end();no(Error('Deezer ne répond pas.'))},12e3);window[n]=j=>{end();j.error?no(Error('Playlist Deezer introuvable ou privée.')):ok(j)};s.onerror=()=>{end();no(Error('Deezer n’est pas joignable depuis cette version de l’appli.'))};s.src=url+(url.includes('?')?'&':'?')+'output=jsonp&callback='+n;document.head.append(s)})}
@@ -164,7 +171,7 @@ async function cherchePl(q){const R=await Promise.allSettled([jsonp('https://api
 const profilDz=async id=>(await jsonp(`https://api.deezer.com/user/${id}/playlists?limit=100`)).data.map(p=>dzP(p));
 
 /* ---------- Lecture ---------- */
-let running=false,paused=false,busy=false,pos=0,posAt=0,grace=0,speed=1,err='';
+let running=false,paused=false,busy=false,pos=0,posAt=0,grace=0,speed=1,err='',errC='';
 const progress=()=>st.cur?Math.min(st.cur.t.ms,pos+(running&&!paused?(Date.now()-posAt)*(isDemo(st.cur.t)?speed:1):0)):0;
 const setPos=p=>{pos=p;posAt=Date.now()};
 function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};st.lock=null;setPos(0);paused=false;grace=Date.now()+7e3;err='';save();draw()}
@@ -180,8 +187,8 @@ async function advance(f){if(busy)return false;busy=true;const garde=f&&st.lock;
   const it=await pick(f);if(!it){running=false;err=reel()?'Aucun morceau à jouer. Ajoute une playlist.':'Aucun morceau à jouer. Ajoute une playlist ou lève une interdiction.';return}
   await baisse();const av=st.cur?.via;try{if(it.via==='dz'){if(tok&&av!=='dz')await api('PUT','/me/player/pause'+await dev()).catch(()=>{});dz={t0:Date.now(),vu:0,essai:0};if(!NATIF.deezer(String(it.t.dz)))throw Error("Impossible d'ouvrir l'appli Deezer.")}
    else if(it.via==='sp'){if(av==='dz')NATIF.media('deezer.android.app','pause','');await api('PUT','/me/player/play'+await dev(),{uris:[it.t.uri]})}}catch(e){if(!f)st.lock=it;throw e}
-  setCur(it);if(garde)st.lock=garde;if(f)st.recent.unshift({k:key(it.t),at:Date.now(),t:it.t,who:it.who,src:it.src})}catch(e){if(garde)st.lock=garde;err=e.message;grace=Date.now()+5e3}finally{busy=false;if(st.cur?.via!=='dz'||err)setTimeout(remonte,300);save();draw()}}
-async function start(){try{sdk?.activateElement?.()}catch{}running=true;err='';wake();if(tok&&st.cur&&st.cur.via!=='dz'){try{const p=await api('GET','/me/player');if(p?.is_playing&&same(p.item,st.cur.t)){setPos(p.progress_ms);draw();return}}catch{}}
+  setCur(it);if(garde)st.lock=garde;if(f)st.recent.unshift({k:key(it.t),at:Date.now(),t:it.t,who:it.who,src:it.src})}catch(e){if(garde)st.lock=garde;err=e.message;errC=e.code||'';grace=Date.now()+5e3}finally{busy=false;if(st.cur?.via!=='dz'||err)setTimeout(remonte,300);save();draw()}}
+async function start(){try{sdk?.activateElement?.()}catch{}running=true;err=errC='';wake();if(tok&&st.cur&&st.cur.via!=='dz'){try{const p=await api('GET','/me/player');if(p?.is_playing&&same(p.item,st.cur.t)){setPos(p.progress_ms);draw();return}}catch{}}
  st.cur=null;if(st.lock)st.lock.queued=false;await advance();if(err&&!st.cur)running=false;draw()}
 async function toggle(){if(!running)return start();const etait=paused;try{if(etait){if(fondable()&&!bas){bas=true;NATIF.fondu(false,0)}}else await baisse(700);if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}setTimeout(()=>remonte(etait?1200:0),etait?250:600);draw()}
 const same=(i,t)=>!!i&&(i.uri===t.uri||key(spT(i))===key(t));
@@ -193,7 +200,7 @@ let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deez
  if(dz.vu)return await advance();
  if(age>6e3&&!dz.essai){dz.essai=1;NATIF.media('deezer.android.app',bon?'play':'cherche',t.title+' '+t.artists[0]);return}
  if(age>18e3){t.noDz=Date.now();toast("Deezer n'a pas lancé « "+t.title+" ». On passe au suivant.");await advance()}else setPos(0)}
-let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polling=true;lastPoll=Date.now();try{const p=await api('GET','/me/player');if(busy)return;
+let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polling=true;lastPoll=Date.now();try{const p=await api('GET','/me/player');if(busy)return;if(st.device!=='sdk'&&p?.device)extVol=p.device.supports_volume===false?null:p.device.volume_percent??null;
   if(!p||!p.item){if(Date.now()>grace&&!paused)await advance();return}
   const back=st.lock?.queued&&st.cur&&same(p.item,st.lock.t)&&(!same(p.item,st.cur.t)||p.progress_ms<pos-1e4);
   if(back){const l=st.lock;setCur(l);setPos(p.progress_ms);if(banned(l.t))await advance();return}

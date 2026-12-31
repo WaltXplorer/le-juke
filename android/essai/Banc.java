@@ -35,6 +35,7 @@ public class Banc {
         final Path web = Paths.get(a[0]);
         Serveur s = new Serveur(new Serveur.Source() {
             public InputStream fichier(String c) throws IOException { return Files.newInputStream(web.resolve(c.substring(1))); }
+            public String carte() { return "{\"juke\":1,\"id\":\"banc\",\"n\":\"Tablette du salon\"}"; }
             public String demande(String corps, String ip) { return Banc.demande(corps, ip); }
         });
         HttpServer h = HttpServer.create(new InetSocketAddress("127.0.0.1", 9100), 0);
@@ -51,6 +52,9 @@ public class Banc {
             rend(x, "");
         });
         h.createContext("/relais", x -> rend(x, String.valueOf(demande(new String(Serveur.lis(x.getRequestBody()), "UTF-8"), "192.168.1.77"))));
+        // Le vrai code client (recherche et appel), vers l'adresse réelle de cette machine.
+        h.createContext("/appel/", x -> rend(x, Voisins.appel(x.getRequestURI().getPath().substring(7), "/juke", null, 3000)));
+        h.createContext("/moi", x -> rend(x, String.valueOf(Voisins.moi())));
         h.start();
         System.out.println("port " + s.port);
         Thread.sleep(Long.MAX_VALUE);

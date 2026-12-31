@@ -1,2 +1,2 @@
 package android.content;
-public interface SharedPreferences{int getInt(String k,int d);Editor edit();interface Editor{Editor putInt(String k,int v);void apply();}}
+public interface SharedPreferences{String getString(String k,String d);int getInt(String k,int d);Editor edit();interface Editor{Editor putString(String k,String v);Editor putInt(String k,int v);void apply();}}

@@ -20,6 +20,8 @@ final class Serveur {
         InputStream fichier(String chemin) throws IOException;
         /** Réponse JSON de l'interface, ou null si elle ne répond pas à temps. */
         String demande(String corps, String ip);
+        /** Carte de visite de la tablette, en JSON : de quoi la reconnaître dans une recherche. */
+        String carte();
     }
 
     static final int PORT = 8765, MAX = 200000;
@@ -97,7 +99,7 @@ final class Serveur {
                     String page = new String(lis(source.fichier("/index.html")), "UTF-8");
                     repond(out, 200, "text/html", page.replaceFirst("<html ", "<html data-tele ").getBytes("UTF-8"), false);
                 } else if (chemin.matches("/f/[a-z-]+\\.woff2")) repond(out, 200, "font/woff2", lis(source.fichier(chemin)), true);
-                else if (chemin.equals("/juke")) repond(out, 200, "application/json", "{\"juke\":1}".getBytes("UTF-8"), false);
+                else if (chemin.equals("/juke")) repond(out, 200, "application/json", source.carte().getBytes("UTF-8"), false);
                 else repond(out, 404, "text/plain", new byte[0], false);
             } else repond(out, 405, "text/plain", new byte[0], false);
         } catch (IOException e) { /* l'appareil a coupé */ }
