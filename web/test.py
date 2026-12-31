@@ -36,7 +36,7 @@ with sync_playwright() as p:
             if '/search/playlist' in u:return rt.fulfill(body=cb+'('+json.dumps({'data':[{'id':42,'title':'Soirée Vinz','nb_tracks':3,'user':{'name':'Noé'}},{'id':43,'title':'Soirée années 80','nb_tracks':120,'user':{'name':'Lou'}}]})+')',content_type='text/javascript')
             if '/search' in u:
                 A=lambda i,t,a,isrc:{'id':i,'isrc':isrc,'title':t,'artist':{'name':a},'album':{'title':'Alb'},'duration':8,'readable':True}
-                return rt.fulfill(body=cb+'('+json.dumps({'data':[A(1,'Karaoke Tube','Karaoke Star','K1'),A(2,'Tube','Vrai','V1'),A(3,'Tube Rare','Inconnu','R1')]})+')',content_type='text/javascript')
+                return rt.fulfill(body=cb+'('+json.dumps({'data':[A(1,'Karaoke Tube','Karaoke Star','K1'),A(2,'Tube','Vrai','V1'),A(7,'Tube','vrai','V2'),A(8,'Tubé (feat. Zed)','Vraï','V3'),A(3,'Tube Rare','Inconnu','R1')]})+')',content_type='text/javascript')
             d={'title':'Soirée Vinz','nb_tracks':3} if '/tracks' not in u else {'data':[{'id':50+i,'isrc':f'I{i}','title':f'D{i}','artist':{'name':f'Art D{i}'},'album':{},'duration':30} for i in range(3)]}
             return rt.fulfill(body=f'{cb}({json.dumps(d)})',content_type='text/javascript')
         if 'sdk.scdn' in u:return rt.fulfill(body="window.Spotify={Player:class{addListener(k,f){if(k=='ready')setTimeout(()=>f({device_id:'SDK'}),50)}connect(){}activateElement(){}disconnect(){}}};onSpotifyWebPlaybackSDKReady()",content_type='text/javascript')
@@ -82,7 +82,7 @@ with sync_playwright() as p:
             for n in '1234':t(f'#pad [data-n="{n}"]')
         pg.wait_for_timeout(150);ok('code choisi deux fois',J("st.pin=='1234'"));cap('5-pret')
         t('[data-a=start]');pg.wait_for_timeout(9000);ok('lecture lancée',J('running&&(st.cur.via=="sp"||st.cur.via=="dz")'))
-        cap('6-invites');t('#q');pg.fill('#q','tube');pg.wait_for_timeout(700);cap('7-recherche');ok('bon morceau en premier','Vrai' in pg.locator('.strip').first.inner_text())
+        cap('6-invites');t('#q');pg.fill('#q','tube');pg.wait_for_timeout(700);cap('7-recherche');ok('une seule fois',pg.locator('.strip').count()==3);ok('bon morceau en premier','Vrai' in pg.locator('.strip').first.inner_text())
         t('.strip:has-text("Inconnu")');pg.fill('#who','Lina');cap('8-fiche');t('[data-a=propose]');pg.wait_for_timeout(400);cap('9-merci');ok('suggestion avec prénom',J("st.sugs[0].who=='Lina'&&st.sugs[0].t.title=='Tube Rare'"));pg.wait_for_timeout(2600);ok('retour automatique',J("!dlg.open&&!q"))
         # touche maintenue pendant un rafraîchissement : elle doit compter
         h=J("$('.strip')._n=1");J("doigt=true;draw()");ok('écran figé sous le doigt',J("$('.strip')._n")==1);J("lache()")
@@ -101,4 +101,7 @@ with sync_playwright() as p:
         J("retour()");J("retour()");ok('bouton retour',J("view=='guest'"));ok('aucune erreur '+str(errs),not errs);pg.close()
     VP=T;pg,errs=page();J=pg.evaluate;pg.locator('[data-a=start]').tap();pg.wait_for_timeout(300);ok('démo web',J("running&&st.cur.via===undefined"))
     r=J("""()=>{st.slots=[];const s={a:'23:00',b:'02:00',days:[4]},d=a=>new Date(a),o=[slotOn(s,d('2027-01-02T01:00')),!slotOn(s,d('2027-01-01T01:00'))];addRule('artist','ban',null,'dj tournesol');o.push(preview(60).every(i=>i.t.artists[0]!='DJ Tournesol'));st.sugs=[];for(const i of[16,17,18,19])suggest(DEMO[i],'a');st.def.n=2;st.since=0;o.push(preview(9).map(i=>i.sug?'S':'p').join('')=='ppSppSppS');return o}""");ok('programmation '+str(r),all(r));J("speed=3000;st.opt.gap=0;setPos(0)");n=J('st.recent.length');pg.wait_for_timeout(4000);ok('enchaînement',J('st.recent.length')>n+2);ok('aucune erreur '+str(errs),not errs)
+    r=J('''()=>{const T=(title,...artists)=>({title,artists}),o={};
+     o.accent=meme(T('555','melissa'),T('555','Mélissa'));o.ordre=meme(T('555','melissa'),T('5.5.5 (feat. Melissa)','Prod','Melissa'));o.duo=meme(T('X','A & B'),T('X','B'));o.remaster=meme(T('Hey Jude (Remastered 2015)','The Beatles'),T('Hey Jude - Remastered 2009','The Beatles'));o.edit=meme(T('One More Time - Radio Edit','Daft Punk'),T('One More Time','Daft Punk'));
+     o.live=!meme(T('Zombie (Live)','A'),T('Zombie','A'));o.remix=!meme(T('Zombie - B Remix','A'),T('Zombie','A'));o.autre=!meme(T('Hello','Adele'),T('Hello','Lionel Richie'));o.partie=!meme(T('Suite (Part 1)','A'),T('Suite (Part 2)','A'));return o}''');ok('doublons '+str(r),all(r.values()))
     print('ÉCHECS :',FAIL or 'aucun');sys.exit(bool(FAIL))

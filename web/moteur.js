@@ -23,6 +23,15 @@ function mix(p){p.order=p.tracks.map((_,i)=>i);if(p.shuffle)for(let i=p.order.le
 /* ---------- Règles ---------- */
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[(\[](feat|ft|with|avec|remaster|\d{4} remaster)[^)\]]*[)\]]/g,'').replace(/ - .*(remaster|radio edit|single version).*/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const key=t=>norm(t.title)+'|'+norm(t.artists[0]);
+/* Reconnaît la même chanson d'un catalogue ou d'un album à l'autre. « 5.5.5 (feat. X) » vaut « 555 », mais un live ou un remix reste à part. */
+const VERSION=/\b(live|remix|mix|bootleg|acoustic|acoustique|piano|instrumental|karaoke|sped up|slowed|nightcore|demo|extended|reprise|cover|a cappella|orchestral)\b/;
+const empreintes=new Map;
+function empreinte(t){const id=t.title+'|'+t.artists.join('|');let e=empreintes.get(id);if(e)return e;
+ const plat=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),colle=s=>plat(s).replace(/[^\p{L}\p{N}]+/gu,''),brut=plat(t.title).replace(/\s(feat|ft)\b\.?[^)\]]*$/,'');
+ const bouts=[...brut.matchAll(/[(\[]([^)\]]*)[)\]]/g)].map(x=>x[1]),tiret=brut.replace(/[(\[][^)\]]*[)\]]/g,' ').split(/\s[-–]\s/),extra=[...bouts,...tiret.slice(1)].filter(x=>!/^\s*(feat|ft|with|avec)\b/.test(x)&&!/radio (edit|mix)|single version|album version|remaster/.test(x));
+ const v=extra.filter(x=>VERSION.test(x)||/\b(part|pt|partie|vol)\b|^\s*\d{1,2}\s*$/.test(x)).map(colle).sort().join('+'),base=colle(tiret[0])||colle(t.title);
+ e={base,v,a:new Set(t.artists.flatMap(a=>[a,...a.split(/\s*(?:,|&|\+|\/|\bfeat\b\.?|\bft\b\.?|\bx\b)\s*/i)]).map(colle).filter(Boolean))};if(empreintes.size>4000)empreintes.clear();empreintes.set(id,e);return e}
+const meme=(a,b)=>{if(a===b||(a.isrc&&a.isrc===b.isrc))return true;const x=empreinte(a),y=empreinte(b);return x.base===y.base&&x.v===y.v&&[...x.a].some(n=>y.a.has(n))};
 const hasArtist=(t,k)=>t.artists.some(a=>norm(a)===k)||(/\b(feat|ft)\b/i.test(t.title)&&(' '+String(t.title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^.*?\b(feat|ft)\b/,'').replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+k+' '));
 const hit=(t,mode)=>st.rules.some(r=>r.mode===mode&&(r.type==='track'?r.k===key(t):hasArtist(t,r.k)));
 const banned=t=>hit(t,'ban')||(st.opt.noExplicit&&t.explicit)||(st.opt.maxMin>0&&t.ms>st.opt.maxMin*6e4);
@@ -51,9 +60,9 @@ function take(c,now){const m=program(now),s=ranked(c.sugs)[0],ok=(it)=>{c.recent
 function preview(n){const c={sugs:[...st.sugs],pos:{...st.pos},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()):0);
  if(st.lock){out.push({...st.lock,at});at+=st.lock.t.ms}
  while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at+=it.t.ms||2e5}return out}
-function suggest(t,who){const k=key(t);if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&key(st.cur.t)===k)return'Il passe en ce moment !';if(st.lock&&key(st.lock.t)===k)return'Il passe juste après !';
- const s=st.sugs.find(s=>key(s.t)===k);if(s)return vote(s);
- const r=st.recent.find(r=>r.k===k&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
+function suggest(t,who){if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&meme(st.cur.t,t))return'Il passe en ce moment !';if(st.lock&&meme(st.lock.t,t))return'Il passe juste après !';
+ const s=st.sugs.find(s=>meme(s.t,t));if(s)return vote(s);
+ const r=st.recent.find(r=>r.t&&meme(r.t,t)&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
  st.sugs.push({id:uid(),t,who:who||'',votes:1,at:Date.now(),ok:!st.opt.moderate});save();return st.opt.moderate?'Suggestion envoyée. Elle attend une validation.':'C’est ajouté !'}
 const voted={};function vote(s){if(Date.now()-(voted[s.id]||0)<3e4)return'Vote déjà compté. Attends un peu avant de revoter.';voted[s.id]=Date.now();s.votes++;save();return'+1 pour '+s.t.title}
 
@@ -86,11 +95,11 @@ async function spSearch(q,n=10,o=0){const j=await api('GET','/search?'+new URLSe
 /* Interroge les deux catalogues, fusionne les doublons (code ISRC, sinon titre + artiste) et classe. */
 async function search(q){if(reel()||NATIF){const m=memo.get(q);if(m)return m;
   const R=await Promise.allSettled([tok?spSearch(q):[],tok?spSearch(q,10,10):[],jsonp('https://api.deezer.com/search?limit=40&q='+encodeURIComponent(q)).then(j=>j.data.filter(t=>t.readable!==false).map(dzT))]);
-  if(R[0].status==='rejected'&&R[2].status==='rejected')throw R[0].reason;const L=R.map(r=>r.value||[]),out=[],by={},nq=norm(q),mots=nq.split(' '),faux=FAUX.test(nus(q));
-  const add=(t,rang)=>{const k=key(t),e=by[k]||(t.isrc&&by['i'+t.isrc]);if(e){e.s+=1/(6+rang);if(t.dz&&!e.t.dz)e.t.dz=t.dz;if(t.uri&&!e.t.uri)e.t={...t,dz:e.t.dz};by[k]=e}else{const n={t,s:1/(6+rang)};out.push(n);by[k]=n;if(t.isrc)by['i'+t.isrc]=n}};
-  [...L[0],...L[1]].forEach(add);L[2].forEach(add);
+  if(R[0].status==='rejected'&&R[2].status==='rejected')throw R[0].reason;const L=R.map(r=>r.value||[]),out=[],nq=norm(q),mots=nq.split(' '),faux=FAUX.test(nus(q));
+  const add=(t,rang)=>{const e=out.find(e=>meme(e.t,t));if(!e)return out.push({t,s:1/(6+rang)});e.s+=1/(6+rang);const mieux=(t.uri&&!e.t.uri)||(st.opt.noExplicit&&e.t.explicit&&!t.explicit&&(t.uri||!e.t.uri));if(mieux)e.t={...t,dz:t.dz||e.t.dz,isrc:t.isrc||e.t.isrc};else if(t.dz&&!e.t.dz)e.t.dz=t.dz};
+  L[0].forEach(add);L[1].forEach((t,i)=>add(t,i+10));L[2].forEach(add);
   for(const e of out){const ti=norm(e.t.title),ar=norm(e.t.artists.join(' ')),tout=' '+ti+' '+ar+' ';if(mots.every(m=>tout.includes(' '+m)))e.s+=.15;if(ti===nq||ar===nq||ti+' '+ar===nq||ar+' '+ti===nq)e.s+=.12;if(!faux&&FAUX.test(nus(e.t.title+' '+e.t.artists+' '+(e.t.album||''))))e.s-=1}
-  const f=out.sort((a,b)=>b.s-a.s).map(e=>e.t).slice(0,36);if(R.every(r=>r.status==='fulfilled')){if(memo.size>60)memo.clear();memo.set(q,f)}return f}
+  const f=out.sort((a,b)=>b.s-a.s).map(e=>e.t).slice(0,25);if(R.every(r=>r.status==='fulfilled')){if(memo.size>60)memo.clear();memo.set(q,f)}return f}
  {const n=norm(q);return DEMO.filter(t=>norm(t.title+' '+t.artists).includes(n))}}
 /* Spotify d'abord, car il enchaîne sans quitter l'appli. Deezer seulement si le morceau n'existe que là. */
 const proche=(x,t)=>{const a=norm(x.title),b=norm(t.title),ar=t.artists.map(norm);return(a===b||a.startsWith(b+' ')||b.startsWith(a+' '))&&x.artists.some(n=>ar.includes(norm(n)))&&!(FAUX.test(nus(x.title))&&!FAUX.test(nus(t.title)))};
