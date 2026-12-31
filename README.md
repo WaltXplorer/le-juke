@@ -10,17 +10,21 @@ Le jukebox de la soirée, pour tablette Android. Les invités cherchent, propose
 2. Sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), avec le compte Premium, crée une app : coche « Web API » et mets `lejuke://callback` dans « Redirect URIs ».
 3. Ouvre Le Juke et suis les étapes de l'accueil : Spotify, Deezer, playlist, code admin.
 
+## L'admin
+
+Le lecteur est en bas : précédent, lecture, suivant, position, volume et sortie du son. Un appui sur un morceau le lance ; un appui sur une playlist l'ouvre. Le mode simple montre l'essentiel ; le mode avancé (dans Réglages) ajoute les horaires, les règles et les réglages fins.
+
 ## Plusieurs appareils
 
 Une tablette joue la musique. Touche « Relier un téléphone », à l'accueil ou dans l'admin. Les autres, sur le même Wi-Fi, ouvrent l'appli et choisissent « Il commande une autre tablette », ou scannent le QR code dans un navigateur (iPhone et ordinateur compris). Les invités cherchent, proposent et votent ; l'admin demande le code.
 
-La musique sort de la tablette, ou d'un autre appareil Spotify : bouton « Son » dans En direct.
+La musique sort de la tablette, ou d'un autre appareil Spotify : le nom de l'appareil, en bas à droite du lecteur.
 
 Le Wi-Fi doit laisser les appareils se voir : les réseaux « invité » le bloquent souvent. Les échanges ne sont pas chiffrés, réserve ça à un Wi-Fi de confiance.
 
-## Revenir à la version 3.3
+## Revenir à une version précédente
 
-[Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.
+[Le-Juke-4.1.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-4.1.apk) ou [Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.
 
 ## Spotify ou Deezer ?
 

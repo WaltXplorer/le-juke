@@ -224,8 +224,10 @@ public class MainActivity extends Activity {
         }
 
         void regle(int p) {
-            int v = Math.round(Math.max(0, Math.min(100, p)) / 100f * am.getStreamMaxVolume(3));
-            if (origine >= 0) noter(v); else volume(v);
+            // Un fondu en cours remettrait l'ancien niveau par-dessus : on l'arrête.
+            h.removeCallbacksAndMessages(null);
+            noter(-1);
+            volume(Math.round(Math.max(0, Math.min(100, p)) / 100f * am.getStreamMaxVolume(3)));
         }
 
         void retablir() {
@@ -326,6 +328,7 @@ public class MainActivity extends Activity {
                 if (c == null) return;
                 if ("play".equals(ordre)) c.getTransportControls().play();
                 else if ("pause".equals(ordre)) c.getTransportControls().pause();
+                else if ("va".equals(ordre) && texte.matches("\\d{1,8}")) c.getTransportControls().seekTo(Long.parseLong(texte));
                 else if ("cherche".equals(ordre)) c.getTransportControls().playFromSearch(texte, new Bundle());
             } catch (SecurityException e) { /* accès aux notifications non accordé */ }
         }
