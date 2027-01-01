@@ -1,0 +1,217 @@
+{
+ "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+ "UUID": "fr.unclaim.lejuke",
+ "Name": "Le Juke",
+ "Version": "1.0.0.0",
+ "Author": "waltxplorer",
+ "Description": "Valide les suggestions de tes invités et pilote la musique du Juke.",
+ "Category": "Le Juke",
+ "CategoryIcon": "img/categorie",
+ "Icon": "img/plugin",
+ "CodePath": "bin/plugin.js",
+ "SDKVersion": 2,
+ "Software": {
+  "MinimumVersion": "7.1"
+ },
+ "OS": [
+  {
+   "Platform": "windows",
+   "MinimumVersion": "10"
+  }
+ ],
+ "Nodejs": {
+  "Version": "24"
+ },
+ "URL": "https://github.com/WaltXplorer/le-juke",
+ "Actions": [
+  {
+   "UUID": "fr.unclaim.lejuke.auto",
+   "Name": "Le Juke, 6 touches",
+   "Tooltip": "Pose cette action sur toutes les cases : elle organise tout toute seule.",
+   "Icon": "img/auto",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/auto-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.sug",
+   "Name": "Suggestion",
+   "Tooltip": "Appui : accepter. Appui long : refuser.",
+   "Icon": "img/sug",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/sug-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.lecture",
+   "Name": "Lecture / pause",
+   "Tooltip": "Pochette et avancée du morceau.",
+   "Icon": "img/lecture",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/lecture-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.suiv",
+   "Name": "Suivant",
+   "Tooltip": "Passe au morceau suivant.",
+   "Icon": "img/suiv",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/suiv-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.prec",
+   "Name": "Précédent",
+   "Tooltip": "Revient en arrière.",
+   "Icon": "img/prec",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/prec-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.volp",
+   "Name": "Volume +",
+   "Tooltip": "Garde appuyé pour monter.",
+   "Icon": "img/volp",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/volp-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.volm",
+   "Name": "Volume −",
+   "Tooltip": "Garde appuyé pour baisser.",
+   "Icon": "img/volm",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/volm-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.urgence",
+   "Name": "Couper le son",
+   "Tooltip": "Coupe en fondu, puis remet au même niveau.",
+   "Icon": "img/urgence",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/urgence-touche",
+     "ShowTitle": false
+    }
+   ]
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.ambiance",
+   "Name": "Ambiance",
+   "Tooltip": "Lance une ambiance.",
+   "Icon": "img/ambiance",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/ambiance-touche",
+     "ShowTitle": false
+    }
+   ],
+   "PropertyInspectorPath": "ui/choix.html"
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.playlist",
+   "Name": "Playlist",
+   "Tooltip": "Lance une playlist.",
+   "Icon": "img/playlist",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/playlist-touche",
+     "ShowTitle": false
+    }
+   ],
+   "PropertyInspectorPath": "ui/choix.html"
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.annuler",
+   "Name": "Annuler",
+   "Tooltip": "Annule la dernière action.",
+   "Icon": "img/annuler",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/annuler-touche",
+     "ShowTitle": false
+    }
+   ]
+  }
+ ]
+}

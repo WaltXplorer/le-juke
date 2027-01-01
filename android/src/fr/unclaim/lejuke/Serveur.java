@@ -24,7 +24,7 @@ final class Serveur {
         String carte();
     }
 
-    static final int PORT = 8765, MAX = 200000;
+    static final int PORT = 8765, MAX = 900000;
     /** On ne répond qu'à une adresse IP : un site web extérieur ne peut pas se faire passer pour la tablette. */
     static final Pattern HOTE = Pattern.compile("(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d+)?");
 

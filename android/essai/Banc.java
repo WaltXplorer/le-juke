@@ -38,7 +38,7 @@ public class Banc {
             public String carte() { return "{\"juke\":1,\"id\":\"banc\",\"n\":\"Tablette du salon\"}"; }
             public String demande(String corps, String ip) { return Banc.demande(corps, ip); }
         });
-        HttpServer h = HttpServer.create(new InetSocketAddress("127.0.0.1", 9100), 0);
+        HttpServer h = HttpServer.create(new InetSocketAddress("127.0.0.1", a.length > 1 ? Integer.parseInt(a[1]) : 9100), 0);
         h.setExecutor(Executors.newCachedThreadPool());
         h.createContext("/suivant", x -> {
             String[] r = null;
@@ -52,6 +52,13 @@ public class Banc {
             rend(x, "");
         });
         h.createContext("/relais", x -> rend(x, String.valueOf(demande(new String(Serveur.lis(x.getRequestBody()), "UTF-8"), "192.168.1.77"))));
+        // Passe une demande à un autre programme de cette machine (un autre banc, ou celui du PC).
+        h.createContext("/vers/", x -> {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + x.getRequestURI().getPath().substring(6) + "/api").openConnection();
+            c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+            try { c.getOutputStream().write(Serveur.lis(x.getRequestBody())); rend(x, c.getResponseCode() == 200 ? new String(Serveur.lis(c.getInputStream()), "UTF-8") : "!" + c.getResponseCode()); }
+            catch (java.io.IOException e) { rend(x, "!refus"); }
+        });
         // Le vrai code client (recherche et appel), vers l'adresse réelle de cette machine.
         h.createContext("/appel/", x -> rend(x, Voisins.appel(x.getRequestURI().getPath().substring(7), "/juke", null, 3000)));
         h.createContext("/moi", x -> rend(x, String.valueOf(Voisins.moi())));

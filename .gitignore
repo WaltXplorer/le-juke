@@ -4,3 +4,9 @@ android/*.apk
 android/cle.*
 *.png
 __pycache__/
+
+pc/page/*
+!pc/page/icone.png
+!deck/**/*.png
+deck/*.sdPlugin/bin/plugin.js
+deck/*.sdPlugin/bin/resvg.wasm

@@ -50,9 +50,9 @@ with sync_playwright() as p:
         elif path.startswith('/me/player/pause'):pl.setdefault('stop',time.time())
         elif path.startswith('/me/player/play'):pl.pop('stop',None);pl.update(uri=json.loads(rq.post_data)['uris'][0],t0=time.time());pl['log'].append('play '+pl['uri'][-2:]+' '+path[-6:])
         elif path.startswith('/me/player/queue'):x=re.search('uri=([^&]+)',path)[1].replace('%3A',':');pl['q'].append(x);pl['log'].append('queue '+x[-2:])
-        elif path.startswith('/me/player/next'):pl.pop('stop',None);pl.update(uri=pl['q'].pop(0),t0=time.time());pl['log'].append('next')
+        elif path.startswith('/me/player/next'):pl.pop('stop',None);pl.update(uri=pl['q'].pop(0) if pl['q'] else pl['uri'],t0=time.time());pl['log'].append('next')
         elif path=='/me/player/devices':
-            pl['dv']=pl.get('dv',0)+1;j={'devices':[] if pl['dv']==1 else [{'id':'TV','name':'Salon','type':'TV'},{'id':'TAB','name':'Galaxy Tab','type':'Tablet'}]}
+            pl['dv']=pl.get('dv',0)+1;j={'devices':[] if pl['dv']==1 else [{'id':'TV','name':'Télé','type':'TV'},{'id':'PC','name':'Mon PC','type':'Computer'},*([{'id':'SAL','name':'Salon','type':'Smartphone'}] if pl.get('multi') else []),{'id':'TAB','name':'Galaxy Tab','type':'Tablet'}]}
         elif path=='/me/player' and rq.method=='PUT':pl['log'].append('sortie '+json.loads(rq.post_data)['device_ids'][0])
         elif path.startswith('/me/player/seek'):ms=int(re.search(r'position_ms=(\d+)',path)[1]);pl['t0']=time.time()-ms/1000;pl['log'].append('va '+str(ms))
         elif path.startswith('/me/tracks'):return rt.fulfill(status=403,json={'error':{'message':'scope'}},headers=H)
@@ -256,7 +256,7 @@ with sync_playwright() as p:
         adm.reload();adm.wait_for_timeout(2500);ok('admin retenu',adm.evaluate("view=='admin'&&!!st.cur"))
         if D:
             adm.locator('[data-t=reg]').tap();adm.wait_for_timeout(500);adm.screenshot(path=f'{D}/admin-reg.png')
-            hote.evaluate("view='admin';tab='reg';render()");hote.wait_for_timeout(500);hote.screenshot(path=f'{D}/hote-reg.png')
+            hote.evaluate("idle=Date.now();view='admin';tab='reg';render()");hote.wait_for_timeout(500);hote.screenshot(path=f'{D}/hote-reg.png')
         PONT_="""localStorage.setItem('lejuke_role',JSON.stringify({role:'tele',hote:'192.168.1.5:8765'}));window.Natif={partage:()=>'',demande(i,h,c){fetch('http://127.0.0.1:9100/relais',{method:'POST',body:c}).then(r=>r.text()).then(t=>rep(i,t))},voisins(i){rep(i,'["192.168.1.5:8765"]')}};"""
         app,ep=contexte(M,'https://juke.test/',PONT_);app.wait_for_timeout(2500);ok('appli en télécommande',app.evaluate("TELE&&pret_&&NATIF===null&&!!st.cur"))
         hote.evaluate("st.jetons=[];save()");adm.wait_for_timeout(300);adm.locator('#lbout [data-a=skip]').tap();adm.wait_for_timeout(1500);ok('admin déconnecté par la tablette',not adm.evaluate('jeton'))
@@ -264,6 +264,7 @@ with sync_playwright() as p:
         lien.locator('[data-a=choix]').tap();lien.wait_for_timeout(700);ok('raison : autre Wi-Fi','même Wi-Fi' in lien.inner_text('#derr') and lien.evaluate("!localStorage.getItem('lejuke_role')"))
         choix,ec=contexte(M,'https://juke.test/',"window.Natif={nom:()=>'',modele:()=>'',installe:()=>false,partage:()=>'',volume:()=>50,voisins(i){setTimeout(()=>rep(i,JSON.stringify(['192.168.1.5:8765'])),300)}};");choix.wait_for_timeout(700)
         if D:choix.screenshot(path=f'{D}/role.png')
+        ok('code d’association affiché',len(choix.inner_text('.codeA').replace(' ',''))==6);choix.locator('[data-a=sanspc]').tap();choix.wait_for_timeout(500)
         choix.locator('[data-r=tele]').tap();choix.wait_for_timeout(900);ok('tablette trouvée',choix.locator('#vois button').count()==1)
         if D:choix.screenshot(path=f'{D}/rejoindre.png')
         choix.evaluate("PONT.monIp=()=>'192.168.1.9';PONT.demande=i=>setTimeout(()=>rep(i,'!refus'),50)");choix.locator('#vois button').tap();choix.wait_for_timeout(400);ok('raison : partage fermé','Relier un téléphone' in choix.inner_text('#derr'))
@@ -276,9 +277,9 @@ with sync_playwright() as p:
         mv,em=contexte(M,'https://juke.test/',"if(!localStorage.getItem('lejuke_role'))localStorage.setItem('lejuke_role',JSON.stringify({role:'tele',hote:'192.168.1.5:8765',id:'banc'}));window.Natif={monIp:()=>'192.168.1.9',demande(i,h,c){if(h!='192.168.1.88:8765')return setTimeout(()=>rep(i,'!delai'),50);fetch('http://127.0.0.1:9100/relais',{method:'POST',body:c}).then(r=>r.text()).then(t=>rep(i,t))},voisins(i){setTimeout(()=>rep(i,JSON.stringify(['192.168.1.88:8765\\n{\"juke\":1,\"id\":\"banc\",\"n\":\"Salon\"}'])),100)}};")
         mv.wait_for_timeout(9000);ok('tablette retrouvée après changement d’adresse',mv.evaluate("pret_&&perdu==0&&ROLE.hote=='192.168.1.88:8765'"))
         # sortie du son, depuis la tablette puis à distance
-        pl['log'].clear();hote.evaluate("view='admin';tab='direct';render()");hote.locator('#lson [data-a=son]').tap();hote.wait_for_timeout(700)
+        pl['log'].clear();pl['multi']=1;hote.evaluate("idle=Date.now();view='admin';tab='direct';render()");hote.locator('#lson [data-a=son]').tap();hote.wait_for_timeout(700)
         if D:hote.screenshot(path=f'{D}/son.png')
-        hote.locator('#sorties button[data-id=TV]').tap();hote.wait_for_timeout(900);ok('son envoyé ailleurs',hote.evaluate("st.device=='TV'&&st.sortie=='Salon'") and ('sortie TV' in pl['log'] or not hote.evaluate("running&&st.cur.via=='sp'")))
+        ok('ni PC ni télé pour le son',hote.locator('#sorties button[data-id=TV],#sorties button[data-id=PC]').count()==0);hote.locator('#sorties button[data-id=SAL]').tap();hote.wait_for_timeout(900);ok('son envoyé ailleurs',hote.evaluate("st.device=='SAL'&&st.sortie=='Salon'") and ('sortie SAL' in pl['log'] or not hote.evaluate("running&&st.cur.via=='sp'")))
         ok('Deezer coupé ailleurs',not hote.evaluate('deezerOK()'));hote.evaluate("CMD.volume(33)");hote.wait_for_timeout(300);ok('volume de l’enceinte','vol 33' in pl['log'])
         hote.evaluate("st.pin='1234';save()");adm.reload();adm.wait_for_timeout(2500);[adm.locator(f'#pad [data-n="{n}"]').tap() for n in "1234"];adm.wait_for_timeout(2500)
         adm.locator('[data-a=plein]').tap();adm.wait_for_timeout(300);ok('sortie vue à distance','Salon' in adm.inner_text('#pson'));adm.locator('#pson [data-a=son]').tap();adm.wait_for_timeout(1200)
@@ -286,7 +287,7 @@ with sync_playwright() as p:
         hote.evaluate("ouvertA=Date.now()");adm.locator('#sorties button[data-id=sdk]').tap();adm.wait_for_timeout(1500);ok('demande laquelle est la tablette',adm.locator('[data-moi=TAB]').count()==1)
         if D:adm.screenshot(path=f'{D}/ici.png')
         adm.locator('[data-moi=TAB]').tap();adm.wait_for_timeout(1500);ok('tablette apprise',hote.evaluate("st.device=='sdk'&&st.iciId=='TAB'&&appId=='TAB'"));print(pl['log'])
-        hote.evaluate("shut();view='admin'");hote.locator('.tetiere [data-a=relier]').tap();hote.wait_for_timeout(600);ok('fenêtre relier','relié' in hote.inner_text('#temoin'))
+        hote.evaluate("idle=Date.now();shut();view='admin'");hote.locator('.tetiere [data-a=relier]').tap();hote.wait_for_timeout(600);ok('fenêtre relier','relié' in hote.inner_text('#temoin'))
         if D:hote.screenshot(path=f'{D}/relier.png')
         hote.evaluate("shut();view='guest';running=false;render()");hote.wait_for_timeout(300)
         if D:hote.screenshot(path=f'{D}/go.png')

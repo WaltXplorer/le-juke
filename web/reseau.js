@@ -37,7 +37,7 @@ const INVITE={
  votePl(x,qui){if(!st.opt.votes)throw Error('Les votes sont coupés.');const t=T(x),m=votePl(t,qui);return{ok:m[0]==='+',m,at:quand(t)}}};
 const CMD={...INVITE,
  async lecture(q){if(q==='start'||(q==='toggle'&&!running))await start();else if(q==='toggle')await toggle();else if(q==='skip')await advance();if(err)throw Object.assign(Error(err),{code:errC})},
- async volume(p,fin){p=Math.max(0,Math.min(100,Math.round(+p)||0));if(st.device==='sdk'){NATIF?.regleVolume?.(p);if(fin&&NATIF?.volume){await dors(350);if(Math.abs(NATIF.volume()-p)>12)throw Error('Cette tablette refuse le réglage à distance. Utilise ses boutons de volume.')}}else{extVol=p;await api('PUT','/me/player/volume'+await dev()+'&volume_percent='+p)}},
+ async volume(p,fin){muet_=null;p=Math.max(0,Math.min(100,Math.round(+p)||0));if(st.device==='sdk'){NATIF?.regleVolume?.(p);if(fin&&NATIF?.volume){await dors(350);if(Math.abs(NATIF.volume()-p)>12)throw Error('Cette tablette refuse le réglage à distance. Utilise ses boutons de volume.')}}else{extVol=p;await api('PUT','/me/player/volume'+await dev()+'&volume_percent='+p)}},
  async regle(type,mode,x,artiste){if(!['artist','track'].includes(type)||!['ban','prio'].includes(mode))return;addRule(type,mode,x?T(x):null,artiste?texte(artiste,80):undefined);await sauteInterdit()},
  regleDel(id){st.rules=st.rules.filter(r=>r.id!==id)},
  sugAct(id,a){const s=SUG(id);if(!s)throw Error('Cette suggestion n’est plus là.');if(a==='okay')s.ok=true;else if(a==='prio')s.prio=!s.prio;else if(a==='del')st.sugs=st.sugs.filter(x=>x!==s)},
@@ -100,21 +100,23 @@ const parts={};let vers=Date.now();
 function morceaux(vues){if(sale){sale=false;for(const k of DIRECT){const j=JSON.stringify(st[k]??null);if(parts[k]?.j!==j)parts[k]={j,v:++vers}}}
  const s={};for(const k of DIRECT)if(!(vues>=parts[k].v))s[k]=JSON.parse(parts[k].j);return{v:vers,s}}
 const nomIci=()=>NATIF?.nom?.()||NATIF?.modele?.()||'Cette tablette';
-const vivant=admin=>({pv:passeN(),sec:sec.on,...(admin&&{undo:dernier()?.label||'',device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
+const vivant=admin=>({muet:muet_!=null,assoc:st.app.length>0,pv:passeN(),sec:sec.on,...(admin&&{undo:dernier()?.label||'',device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
 const essais={};
 /* Appelée par la partie Android pour chaque requête. Répond toujours, même en cas d'erreur. */
 const relies={},combien=()=>Object.values(relies).filter(t=>t>Date.now()-3e4).length;
-window.serveur=async(id,corps,ip)=>{let o={};try{const d=JSON.parse(corps),c=String(d.c),a=Array.isArray(d.a)?d.a:[],admin=typeof d.j==='string'&&d.j.length>20&&st.jetons.includes(d.j);
+window.serveur=async(id,corps,ip)=>{let o={};try{const d=JSON.parse(corps),c=String(d.c),a=Array.isArray(d.a)?d.a:[],cle=typeof d.d==='string'&&d.d.length===36?d.d:'',app=cle&&st.app.find(x=>x.dj===cle),jok=typeof d.j==='string'&&d.j.length>20,admin=app?app.role!=='mixte'||(jok&&app.s===d.j):jok&&st.jetons.includes(d.j),qui=app?app.id:ip;
+  if(Object.hasOwn(PORTE,c)){o.r=PORTE[c](a[0]);save();draw();o.r??=null;PONT.repond(id,JSON.stringify(o));return}
   if(!st.opt.reseau)throw Error('Cette tablette n’est pas ouverte aux autres appareils.');
-  relies[ip]=Date.now();if(c==='entre'){const e=essais[ip]??={n:0,t:0};if(Date.now()-e.t>6e4)e.n=0;if(!st.pin)throw Error('Choisis d’abord un code admin sur la tablette.');if(e.n>=5)throw Error('Trop d’essais. Attends une minute.');e.t=Date.now();if(String(a[0])!==st.pin){e.n++;throw Error('Ce n’est pas le bon code.')}e.n=0;const j=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');st.jetons=[...st.jetons,j].slice(-30);save();o.r=j}
-  else if(Object.hasOwn(INVITE,c)){const n={cherche:1,suggere:2,voteSug:1,votePl:1,signe:2,annule:1,passe:0}[c]||0;const p=a.slice(0,n).map(x=>{if(x&&typeof x==='object'){if(typeof x.ref!=='string')throw Error('Demande refusée.');return{ref:x.ref}}return texte(x,200)});o.r=await INVITE[c](...p,...Array(Math.max(0,n-a.length)).fill(undefined),...(c==='etat'||c==='cherche'?[]:[ip]))}
-  else if(Object.hasOwn(CMD,c)){if(!admin)throw Object.assign(Error('Il faut le code admin.'),{code:'admin'});o.r=await execute(c,a.slice(0,5))}
+  if(!app&&(cle||st.app.length))throw Object.assign(Error('Cet appareil n’est pas associé. Associe-le depuis le PC.'),{code:'assoc'});if(app){appVus[app.id]=Date.now();o.mode=app.role}
+  relies[ip]=Date.now();if(c==='sors'){if(app)app.s=''}else if(c==='entre'){const e=essais[ip]??={n:0,t:0};if(Date.now()-e.t>6e4)e.n=0;if(!st.pin)throw Error('Choisis d’abord un code admin sur la tablette.');if(e.n>=5)throw Error('Trop d’essais. Attends une minute.');e.t=Date.now();if(String(a[0])!==st.pin){e.n++;throw Error('Ce n’est pas le bon code.')}e.n=0;const j=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');if(app)app.s=j;else st.jetons=[...st.jetons,j].slice(-30);save();o.r=j}
+  else if(Object.hasOwn(INVITE,c)){const n={cherche:1,suggere:2,voteSug:1,votePl:1,signe:2,annule:1,passe:0}[c]||0;const p=a.slice(0,n).map(x=>{if(x&&typeof x==='object'){if(typeof x.ref!=='string')throw Error('Demande refusée.');return{ref:x.ref}}return texte(x,200)});o.r=await INVITE[c](...p,...Array(Math.max(0,n-a.length)).fill(undefined),...(c==='etat'||c==='cherche'?[]:[qui]))}
+  else if(Object.hasOwn(CMD,c)){if(!admin)throw Object.assign(Error('Il faut le code admin.'),{code:'admin'});if(PCSEUL.has(c)&&app?.role!=='pc')throw Error('Ça se fait depuis le PC.');o.r=await execute(c,a.slice(0,5))}
   else throw Error('Commande inconnue.');
   if(c!=='etat'&&c!=='cherche'){save();draw()}o.admin=admin;Object.assign(o,morceaux(+d.v||0))}catch(e){o.e=e.message||'Erreur';if(e.code)o.code=e.code}
- o.r??=null;o.h=vivant(o.admin);PONT.repond(id,JSON.stringify(o))};
+ o.r??=null;o.h={...vivant(o.admin),mode:o.mode||'',...(o.mode==='pc'&&{apps:apps()})};PONT.repond(id,JSON.stringify(o))};
 let adresse='';
 /* Ouvre ou ferme le partage selon le réglage, et suit les changements d'adresse Wi-Fi. */
-function reseau(){if(!NATIF?.partage)return;const a=NATIF.partage(!!st.opt.reseau)||'';if(a!==adresse){adresse=a;draw()}}
+function reseau(){if(!NATIF?.partage)return;const a=NATIF.partage(!!st.opt.reseau||!!att)||'';if(a!==adresse){adresse=a;draw()}}
 if(!TELE&&NATIF?.partage){setTimeout(reseau,0);setInterval(reseau,5e3)}
 
 /* ---------- Les autres appareils parlent à la tablette ---------- */
@@ -131,14 +133,15 @@ let souci='';function raison(x,hote){const moi=PONT?.monIp?.()??null,t=String(ho
 const lisVoisins=async()=>{if(!PONT?.voisins)return[];const id=uid(),x=await new Promise(ok=>{attend[id]=ok;setTimeout(()=>{delete attend[id];ok('[]')},32e3);PONT.voisins(id)});try{return JSON.parse(x||'[]').map(v=>{const[h,c]=String(v).split('\n');let o={};try{o=JSON.parse(c)||{}}catch{}return{h,id:texte(o.id,60),n:texte(o.n,60)}})}catch{return[]}};
 /* L'adresse d'une tablette change parfois avec le Wi-Fi : on la retrouve grâce à son numéro. */
 let cherche_=false;async function retrouve(){if(cherche_||!ROLE?.id)return;cherche_=true;try{const v=(await lisVoisins()).find(v=>v.id===ROLE.id);if(v&&v.h!==ROLE.hote){ROLE.hote=v.h;localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}}catch{}finally{cherche_=false}}
-async function envoie(c,a=[]){let o,x='';try{x=await poste(JSON.stringify({c,a:a.map(allege),j:jeton,v:vuV}),c==='etat'?9e3:45e3);o=JSON.parse(x)}catch{o=null}
+async function envoie(c,a=[]){let o,x='';try{x=await poste(JSON.stringify({c,a:a.map(allege),j:jeton,d:dj,v:vuV}),c==='etat'?9e3:45e3);o=JSON.parse(x)}catch{o=null}
  if(!o){perdu++;souci=raison(x,ROLE?.hote||location.host);if(PONT&&perdu%6===3)retrouve();draw();throw Object.assign(Error(souci),{reseau:1})}
  perdu=0;pret_=true;if(o.s&&!(o.v<vuV)){vuV=o.v;for(const k in o.s)st[k]=o.s[k]??(k==='over'||k==='cur'||k==='lock'||k==='avant'?null:st[k])}
- if(o.h){H=o.h;if(H.jid&&ROLE?.hote&&ROLE.id!==H.jid){ROLE.id=H.jid;try{localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}catch{}}running=H.running;paused=H.paused;err=H.err||'';importe=H.importe||'';setPos(H.pos)}
+ if(o.h){H=o.h;if(H.jid&&ROLE?.hote&&ROLE.id!==H.jid){ROLE.id=H.jid;try{localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}catch{}}if(ROLE?.mode&&['admin','mixte'].includes(H.mode)&&H.mode!==ROLE.mode){ROLE.mode=H.mode;try{localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}catch{}jeton='';view=seul()?'admin':'guest';if($('#dlg').open)shut();toast('Nouveau rôle : '+ROLES[H.mode]+'.')}running=H.running;paused=H.paused;err=H.err||'';importe=H.importe||'';setPos(H.pos)}
+ if(o.code==='assoc')plusAssocie();
  if(o.code==='admin'&&jeton){jeton='';try{localStorage.removeItem('lejuke_jeton')}catch{}}draw();if(o.e)throw Object.assign(Error(o.e),{code:o.code});return o.r}
 /* Point d'entrée unique des écrans : ici, ou à travers le Wi-Fi. */
 async function faire(c,...a){const u=annulable(c,a),dit=()=>{if(!u)return;undoT=Date.now();const t=undoT;setTimeout(()=>{if(undoT===t)toast(LIB[c])},80)};if(TELE){const r=await envoie(c,a);dit();return r}const r=await execute(c,a);save();dit();return r}
-const garde_=j=>{jeton=j;try{localStorage.setItem('lejuke_jeton',j)}catch{}};
+const garde_=j=>{jeton=j;if(MODE()==='mixte')return;try{localStorage.setItem('lejuke_jeton',j)}catch{}};
 if(TELE)setTimeout(async function suit(){try{await envoie('etat')}catch{}setTimeout(suit,document.hidden?12e3:perdu>3?4e3:1500)},0);
 const qrSvg=t=>{const q=qrcode(0,'M');q.addData(t);q.make();const n=q.getModuleCount();let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;return`<svg class="qr" viewBox="-3 -3 ${n+6} ${n+6}" role="img" aria-label="QR code"><path d="M-3-3h${n+6}v${n+6}h-${n+6}z" fill="#fff" stroke="none"/><path d="${d}" fill="#0a0d14" stroke="none"/></svg>`};
 
