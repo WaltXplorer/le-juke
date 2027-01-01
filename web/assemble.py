@@ -4,4 +4,4 @@ QR='\n'.join(l for l in R('qr.js').split('\n') if not l.strip().startswith('//')
 import re,json
 V=re.search(r'versionName: (\S+)',R('../android/projet/apktool.yml'))[1]
 assert json.loads(R('../version.json'))['v']==V,'version.json et apktool.yml ne disent pas la même version'
-open('index.html','w',encoding='utf-8').write(R('haut.html')+R('vue.css.html')+"\n<script>\n/* QR Code Generator for JavaScript, Kazuhiko Arase, licence MIT */\n"+QR+"</script>\n<script>\n"+R('moteur.js').replace('%VERSION%',V)+R('reseau.js')+R('vue.js')+"</script></body></html>\n")
+open('index.html','w',encoding='utf-8').write(R('haut.html')+R('vue.css.html')+"\n<script>\n/* QR Code Generator for JavaScript, Kazuhiko Arase, licence MIT */\n"+QR+"</script>\n<script>\n"+R('moteur.js').replace('%VERSION%',V)+R('reseau.js')+R('secours.js')+R('vue.js')+"</script></body></html>\n")

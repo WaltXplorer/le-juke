@@ -22,7 +22,7 @@ async function importeTout(){if(enImport)return;enImport=true;let bilan='';while
 /* Les playlists importées se tiennent à jour toutes seules, une à la fois, toutes les 3 heures. */
 if(!TELE)setInterval(()=>{if(!st.opt.autoMaj||imports.length||!navigator.onLine)return;const p=st.playlists.find(p=>p.ref&&(p.from==='deezer'||tok)&&(p.maj||0)<Date.now()-108e5);if(p){imports.push({from:p.from,id:p.ref,vieux:p.id,muet:true});importeTout()}},6e5);
 /* Joue un morceau tout de suite. Si on en touche plusieurs d'affilée, seul le dernier compte. */
-async function joueTout(t,src){const k=key(t),n=++ordre;if(banned(t))throw Error('Ce morceau est interdit.');for(let i=0;busy&&i<40;i++)await dors(150);if(n!==ordre)return;st.file=st.file.filter(f=>key(f.t)!==k);st.sugs=st.sugs.filter(s=>key(s.t)!==k);if(!running){running=true;wake()}if(st.lock&&!st.lock.queued)libereVerrou();err=errC='';await advance({t,who:'',src});if(err)throw Object.assign(Error(err),{code:errC})}
+async function joueTout(t,src){const k=key(t),n=++ordre;if(banned(t))throw Error('Ce morceau est interdit.');if(sec.on){if(!sec.essai)throw Error('Internet est coupé. La musique de secours joue en attendant.');await secFin(false)}for(let i=0;busy&&i<40;i++)await dors(150);if(n!==ordre)return;st.file=st.file.filter(f=>key(f.t)!==k);st.sugs=st.sugs.filter(s=>key(s.t)!==k);if(!running){running=true;wake()}if(st.lock&&!st.lock.queued)libereVerrou();err=errC='';await advance({t,who:'',src});if(err)throw Object.assign(Error(err),{code:errC})}
 /* Une lecture lancée à la main dure jusqu'au prochain créneau prévu, ou un jour entier. */
 const finMoment=()=>{const s=t=>st.slots.find(s=>slotOn(s,new Date(t)))?.id,d=Math.floor(Date.now()/6e4)*6e4,a=s(d);for(let i=1;i<1440;i++)if(s(d+i*6e4)!==a)return d+i*6e4;return d+864e5};
 const INVITE={
@@ -31,6 +31,7 @@ const INVITE={
  async suggere(x,who,qui){const t=T(x);if(reel())try{await resolve(t)}catch(e){throw Error(e.nomatch?'Ce morceau n’est pas disponible sur nos comptes. Choisis-en un autre.':e.message)}const m=suggest(t,texte(who,20),qui),n=/^C’est ajouté|^Suggestion envoyée/.test(m);return{id:n?st.sugs.at(-1).id:'',ok:/^C’est ajouté|^Suggestion envoyée|^\+1/.test(m),m,at:quand(t),attente:st.opt.moderate}},
  /* Juste après l'ajout, on peut signer ou se raviser. Seulement pour ses propres chansons. */
  signe(id,nom,qui){const s=SUG(id);if(s&&(s.qui||'ici')===(qui||'ici'))s.who=texte(nom,20)},
+ passe(qui){return passeVote(qui||'ici')},
  annule(id,qui){const s=SUG(id);if(s&&(s.qui||'ici')===(qui||'ici')&&s.votes<2)st.sugs=st.sugs.filter(x=>x!==s)},
  voteSug(id,qui){const s=SUG(id);if(!s||!st.opt.votes)throw Error('Cette chanson n’est plus dans la liste.');const m=vote(s,qui);return{ok:m[0]==='+',m,at:quand(s.t)}},
  votePl(x,qui){if(!st.opt.votes)throw Error('Les votes sont coupés.');const t=T(x),m=votePl(t,qui);return{ok:m[0]==='+',m,at:quand(t)}}};
@@ -45,9 +46,9 @@ const CMD={...INVITE,
  async finFile(x){const t=T(x);if(reel())await resolve(t).catch(e=>{throw Error(e.nomatch?'Ce morceau n’est pas disponible sur vos comptes.':e.message)});if(banned(t))throw Error('Ce morceau est interdit.');const s=st.sugs.find(s=>key(s.t)===key(t));if(!s)st.sugs.push({id:uid(),t,who:'',votes:1,at:Date.now(),ok:true});else s.ok=true;return quand(t)},
  async maintenant(x){await joueTout(T(x),'Ajouté par l’admin')},
  /* Avance ou recule dans le morceau. */
- async va(ms){const c=st.cur;if(!c)return;ms=Math.max(0,Math.min(c.t.ms-1500,Math.round(+ms)||0));if(c.via==='dz')NATIF?.media('deezer.android.app','va',String(ms));else if(c.via==='sp')await api('PUT','/me/player/seek'+await dev()+'&position_ms='+ms);setPos(ms);grace=Date.now()+3e3},
+ async va(ms){const c=st.cur;if(!c||sec.on)return;ms=Math.max(0,Math.min(c.t.ms-1500,Math.round(+ms)||0));if(c.via==='dz')NATIF?.media('deezer.android.app','va',String(ms));else if(c.via==='sp')await api('PUT','/me/player/seek'+await dev()+'&position_ms='+ms);setPos(ms);grace=Date.now()+3e3},
  /* Comme partout : au début du morceau, on revient au précédent ; sinon, on reprend celui-ci du début. */
- async precedent(){const c=st.cur,h=st.hist;if(!c)return;const p=h.slice(1).find(x=>!banned(x.t)&&!x.t.dead);if(!p||progress()>4e3)return CMD.va(0);
+ async precedent(){const c=st.cur,h=st.hist;if(!c||sec.on)return;const p=h.slice(1).find(x=>!banned(x.t)&&!x.t.dead);if(!p||progress()>4e3)return CMD.va(0);
   for(let i=0;busy&&i<30;i++)await dors(200);if(st.lock&&!st.lock.queued)libereVerrou();const f0=st.file,h0=st.hist;st.hist=h.slice(h.indexOf(p)+1);st.file=[{id:uid(),t:c.t,who:c.who||'',src:c.src||'',main:1},...st.file.filter(f=>key(f.t)!==key(c.t)&&key(f.t)!==key(p.t))];if(!f0.length)st.avant=null;
   if(!running){running=true;wake()}await advance({t:p.t,who:p.who,src:p.src});if(err){st.file=f0;st.hist=h0;throw Object.assign(Error(err),{code:errC})}},
  /* Un appui sur une playlist la lance tout de suite ; un appui sur un de ses morceaux la lance à partir de là. */
@@ -59,6 +60,10 @@ const CMD={...INVITE,
  /* Aperçu d'une playlist en ligne, avant de l'ajouter. */
  async apercu(p){if(!['deezer','spotify'].includes(p.from)||!/^[A-Za-z0-9]+$/.test(p.id))throw Error('Playlist inconnue.');const n=await chargePl({from:p.from,id:String(p.id)},undefined,100);retient(n.tracks);return{name:n.name,img:n.img||n.tracks[0]?.img,n:n.total??n.tracks.length,tracks:n.tracks}},
  garde(){const l=[],vu=new Set;for(const h of[...st.hist].reverse()){const k=key(h.t);if(!vu.has(k)){vu.add(k);l.push({...h.t})}}if(!l.length)throw Error('Rien n’est encore passé.');const p=mix({id:uid(),name:'Soirée du '+new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),from:'maison',shuffle:false,tracks:l});st.playlists.unshift(p);return p.id},
+ annuler(){return annule_()},
+ ambiance(id){return lanceAmb(id)},
+ amb(d){const s={id:d.id&&st.amb.some(x=>x.id===d.id)?d.id:uid(),name:texte(d.name,24)||'Ambiance',...propreProg(d),vol:d.vol==null||d.vol===''?null:Math.max(0,Math.min(100,+d.vol||0))},i=st.amb.findIndex(x=>x.id===s.id);i<0?st.amb.push(s):st.amb[i]=s;return s.id},
+ ambDel(id){st.amb=st.amb.filter(x=>x.id!==id);if(st.over?.amb===id)st.over=null},
  minuteur(min){st.fin=+min?Date.now()+Math.min(1440,+min)*6e4:0},
  async planifie(x,h,pile,id){const at=heure(h),t=T(x);if(reel())await resolve(t).catch(e=>{throw Error(e.nomatch?'Ce morceau n’est pas disponible sur vos comptes.':e.message)});if(banned(t))throw Error('Ce morceau est interdit.');st.rdv=st.rdv.filter(r=>r.id!==id&&!(r.at===at&&pile&&r.exact));st.file=st.file.filter(f=>key(f.t)!==key(t));st.rdv.push({id:uid(),t,at,exact:!!pile});st.rdv.sort((a,b)=>a.at-b.at);return at},
  planDel(id){st.rdv=st.rdv.filter(r=>r.id!==id)},
@@ -70,7 +75,7 @@ const CMD={...INVITE,
  slot(d){const h=x=>/^\d\d:\d\d$/.test(x);if(!h(d.a)||!h(d.b))throw Error('Indique les deux heures.');const s={id:d.id||uid(),name:texte(d.name,30)||'Créneau',days:[...new Set(d.days)].filter(i=>i>=0&&i<7).sort(),a:d.a,b:d.b,...propreProg(d)},i=st.slots.findIndex(x=>x.id===d.id);i<0?st.slots.push(s):st.slots[i]=s},
  slotDel(id){st.slots=st.slots.filter(s=>s.id!==id)},
  secours(id){if(LISTE(id))st.fallback=id},
- opt(k,v){if(['moderate','votes','noExplicit','fondu','deezer','qr','autoMaj'].includes(k))st.opt[k]=!!v;else if(k==='maxMin'||k==='gap'||k==='maxInv')st.opt[k]=Math.max(0,Math.min(600,+v||0));memo.clear();if(k==='moderate'&&!v)st.sugs.forEach(s=>s.ok=true)},
+ opt(k,v){if(['moderate','votes','noExplicit','fondu','deezer','qr','autoMaj'].includes(k))st.opt[k]=!!v;else if(k==='maxMin'||k==='gap'||k==='maxInv'||k==='passe')st.opt[k]=Math.max(0,Math.min(600,+v||0));memo.clear();if(k==='moderate'&&!v)st.sugs.forEach(s=>s.ok=true)},
  async chercherPl(v){v=texte(v,600);const l=await lisLien(v);if(l?.type==='playlist'){return{lance:CMD.plAjoute(l)}}return{l:l?await profilDz(l.id):await cherchePl(v)}},
  async mesPl(){return{l:[{from:'spotify',id:'likes',name:'Titres likés',n:null,who:'tes favoris'},...(await api('GET','/me/playlists?limit=50')).items.filter(Boolean).map(spP)]}},
  /* Les imports se suivent : on peut en demander plusieurs d'affilée. On répond tout de suite, l'avancée voyage avec l'état. */
@@ -78,7 +83,7 @@ const CMD={...INVITE,
  plSync(id){const p=LISTE(id);if(p?.ref)CMD.plAjoute({from:p.from,id:p.ref},id)},
  plNouv(n){const p=mix({id:uid(),name:texte(n,40)||'Ma playlist',from:'maison',shuffle:true,tracks:[]});st.playlists.unshift(p);if(!st.def.pl.length)st.def.pl=[p.id];st.fallback||=p.id;return p.id},
  plNom(id,n){const p=LISTE(id);if(p&&texte(n,40)){p.name=texte(n,40);p.renommee=1}},
- plSup(id){const ok=i=>i!==id;st.playlists=st.playlists.filter(x=>x.id!==id);st.def.pl=st.def.pl.filter(ok);if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id];if(st.fallback===id)st.fallback=st.playlists[0]?.id||'';st.slots.forEach(s=>s.pl=s.pl.filter(ok));if(st.over)st.over.pl=st.over.pl.filter(ok)},
+ plSup(id){const ok=i=>i!==id;st.playlists=st.playlists.filter(x=>x.id!==id);st.def.pl=st.def.pl.filter(ok);if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id];if(st.fallback===id)st.fallback=st.playlists[0]?.id||'';st.slots.forEach(s=>s.pl=s.pl.filter(ok));st.amb.forEach(s=>s.pl=s.pl.filter(ok));if(st.over)st.over.pl=st.over.pl.filter(ok)},
  plAlea(id,v){const p=LISTE(id);if(p){p.shuffle=!!v;mix(p);st.pos[id]=0}},
  plPlus(id,x){const p=LISTE(id),t=T(x);if(!p)return;if(p.tracks.some(u=>key(u)===key(t)))throw Error('Déjà dans la playlist.');p.tracks=[...p.tracks,{...t}];p.order.push(p.tracks.length-1)},
  plMoins(id,k){const p=LISTE(id),i=p?p.tracks.findIndex(t=>key(t)===k):-1;if(i<0)return;p.tracks=p.tracks.filter((_,n)=>n!==i);p.order=p.order.filter(n=>n!==i).map(n=>n>i?n-1:n)},
@@ -90,20 +95,20 @@ const CMD={...INVITE,
 const propreProg=d=>({mode:['mix','sug','pl'].includes(d.mode)?d.mode:'mix',pl:(d.pl||[]).filter(LISTE),n:Math.max(1,Math.min(15,+d.n||3))});
 
 /* ---------- La tablette répond aux autres appareils ---------- */
-const DIRECT=['sugs','file','rdv','playlists','slots','def','over','fallback','rules','opt','pos','turn','since','recent','cur','lock','plv','avant','hist','fin'];
+const DIRECT=['sugs','file','rdv','playlists','slots','def','over','fallback','rules','opt','pos','turn','since','recent','cur','lock','plv','avant','hist','fin','amb'];
 const parts={};let vers=Date.now();
 function morceaux(vues){if(sale){sale=false;for(const k of DIRECT){const j=JSON.stringify(st[k]??null);if(parts[k]?.j!==j)parts[k]={j,v:++vers}}}
  const s={};for(const k of DIRECT)if(!(vues>=parts[k].v))s[k]=JSON.parse(parts[k].j);return{v:vers,s}}
 const nomIci=()=>NATIF?.nom?.()||NATIF?.modele?.()||'Cette tablette';
-const vivant=admin=>({...(admin&&{device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
+const vivant=admin=>({pv:passeN(),sec:sec.on,...(admin&&{undo:dernier()?.label||'',device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
 const essais={};
 /* Appelée par la partie Android pour chaque requête. Répond toujours, même en cas d'erreur. */
 const relies={},combien=()=>Object.values(relies).filter(t=>t>Date.now()-3e4).length;
 window.serveur=async(id,corps,ip)=>{let o={};try{const d=JSON.parse(corps),c=String(d.c),a=Array.isArray(d.a)?d.a:[],admin=typeof d.j==='string'&&d.j.length>20&&st.jetons.includes(d.j);
   if(!st.opt.reseau)throw Error('Cette tablette n’est pas ouverte aux autres appareils.');
   relies[ip]=Date.now();if(c==='entre'){const e=essais[ip]??={n:0,t:0};if(Date.now()-e.t>6e4)e.n=0;if(!st.pin)throw Error('Choisis d’abord un code admin sur la tablette.');if(e.n>=5)throw Error('Trop d’essais. Attends une minute.');e.t=Date.now();if(String(a[0])!==st.pin){e.n++;throw Error('Ce n’est pas le bon code.')}e.n=0;const j=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');st.jetons=[...st.jetons,j].slice(-30);save();o.r=j}
-  else if(Object.hasOwn(INVITE,c)){const n={cherche:1,suggere:2,voteSug:1,votePl:1,signe:2,annule:1}[c]||0;const p=a.slice(0,n).map(x=>{if(x&&typeof x==='object'){if(typeof x.ref!=='string')throw Error('Demande refusée.');return{ref:x.ref}}return texte(x,200)});o.r=await INVITE[c](...p,...Array(Math.max(0,n-a.length)).fill(undefined),...(c==='etat'||c==='cherche'?[]:[ip]))}
-  else if(Object.hasOwn(CMD,c)){if(!admin)throw Object.assign(Error('Il faut le code admin.'),{code:'admin'});o.r=await CMD[c](...a.slice(0,5))}
+  else if(Object.hasOwn(INVITE,c)){const n={cherche:1,suggere:2,voteSug:1,votePl:1,signe:2,annule:1,passe:0}[c]||0;const p=a.slice(0,n).map(x=>{if(x&&typeof x==='object'){if(typeof x.ref!=='string')throw Error('Demande refusée.');return{ref:x.ref}}return texte(x,200)});o.r=await INVITE[c](...p,...Array(Math.max(0,n-a.length)).fill(undefined),...(c==='etat'||c==='cherche'?[]:[ip]))}
+  else if(Object.hasOwn(CMD,c)){if(!admin)throw Object.assign(Error('Il faut le code admin.'),{code:'admin'});o.r=await execute(c,a.slice(0,5))}
   else throw Error('Commande inconnue.');
   if(c!=='etat'&&c!=='cherche'){save();draw()}o.admin=admin;Object.assign(o,morceaux(+d.v||0))}catch(e){o.e=e.message||'Erreur';if(e.code)o.code=e.code}
  o.r??=null;o.h=vivant(o.admin);PONT.repond(id,JSON.stringify(o))};
@@ -132,7 +137,7 @@ async function envoie(c,a=[]){let o,x='';try{x=await poste(JSON.stringify({c,a:a
  if(o.h){H=o.h;if(H.jid&&ROLE?.hote&&ROLE.id!==H.jid){ROLE.id=H.jid;try{localStorage.setItem('lejuke_role',JSON.stringify(ROLE))}catch{}}running=H.running;paused=H.paused;err=H.err||'';importe=H.importe||'';setPos(H.pos)}
  if(o.code==='admin'&&jeton){jeton='';try{localStorage.removeItem('lejuke_jeton')}catch{}}draw();if(o.e)throw Object.assign(Error(o.e),{code:o.code});return o.r}
 /* Point d'entrée unique des écrans : ici, ou à travers le Wi-Fi. */
-async function faire(c,...a){if(TELE)return envoie(c,a);const r=await CMD[c](...a);save();return r}
+async function faire(c,...a){const u=annulable(c,a),dit=()=>{if(!u)return;undoT=Date.now();const t=undoT;setTimeout(()=>{if(undoT===t)toast(LIB[c])},80)};if(TELE){const r=await envoie(c,a);dit();return r}const r=await execute(c,a);save();dit();return r}
 const garde_=j=>{jeton=j;try{localStorage.setItem('lejuke_jeton',j)}catch{}};
 if(TELE)setTimeout(async function suit(){try{await envoie('etat')}catch{}setTimeout(suit,document.hidden?12e3:perdu>3?4e3:1500)},0);
 const qrSvg=t=>{const q=qrcode(0,'M');q.addData(t);q.make();const n=q.getModuleCount();let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;return`<svg class="qr" viewBox="-3 -3 ${n+6} ${n+6}" role="img" aria-label="QR code"><path d="M-3-3h${n+6}v${n+6}h-${n+6}z" fill="#fff" stroke="none"/><path d="${d}" fill="#0a0d14" stroke="none"/></svg>`};

@@ -41,7 +41,7 @@ with sync_playwright() as p:
             return rt.fulfill(body=f'{cb}({json.dumps(d)})',content_type='text/javascript')
         if 'raw.githubusercontent' in u:return rt.fulfill(json={'v':pl.get('ver','9.1'),'quoi':'<b>Du neuf</b>'},headers=H)
         if 'sdk.scdn' in u:return rt.fulfill(body="window.Spotify={Player:class{addListener(k,f){if(k=='ready')setTimeout(()=>f({device_id:'SDK'}),50)}connect(){}activateElement(){}disconnect(){}}};onSpotifyWebPlaybackSDKReady()",content_type='text/javascript')
-        if 'api.spotify.com' not in u:return rt.abort()
+        if 'api.spotify.com' not in u or pl.get('coupe'):return rt.abort()
         path=u.split('/v1')[1];adv();j=None
         if path.startswith('/search') and 'type=playlist' in path:j={'playlists':{'items':[None,{'id':'A'*22,'name':'Spot','tracks':{'total':9}}]}}
         elif path.startswith('/search'):
@@ -160,6 +160,31 @@ with sync_playwright() as p:
      st.slots=[{id:'z',name:'Z',days:[0,1,2,3,4,5,6],a:hm(Date.now()+36e5),b:hm(Date.now()+72e5),mode:'sug',pl:[],n:3}];const f=finMoment()-Date.now();o.creneau=f>34e5&&f<37e5;st.slots=[];
      const id=CMD.garde();o.garde=LISTE(id).tracks.length>1&&LISTE(id).tracks.length===new Set(LISTE(id).tracks.map(key)).size;CMD.minuteur(1);st.fin=Date.now()+300;await dors(1600);o.minuteur=paused&&!st.fin;await toggle();return o}''');ok('playlists '+str(r),all(r.values()))
     pg.close()
+    # ---- Annuler, vote, ambiances, secours, arrière-plan
+    VP=M;pl.update(uri=None,q=[],log=[],dv=1,coupe=False);pl.pop('stop',None)
+    N2=N.replace("window.Natif={","window._v2=[];window._vol=60;window._loc='';window.Natif={partage:()=>'',monIp:()=>'',carte:()=>'x',volume:()=>_vol,regleVolume(v){_vol=v},veille(...a){_v2.push(a)},fond:()=>JSON.stringify({notif:false,batterie:false}),demandeNotif(){window._dn=1},choisirSons(){setTimeout(()=>sonsChoisis([{u:'content://a/1',n:'Zouk.mp3'},{u:'content://a/2',n:'Slow.mp3'}]),50)},sonLocal(u){_loc=u},pauseLocal(b){window._pl=b},etatLocal:()=>JSON.stringify({joue:!!_loc,pos:2000,dur:90000}),")
+    pg,errs=page(spot,"localStorage.setItem('lejuke_role',JSON.stringify({role:'joue'}));"+TK+N2);J=pg.evaluate;t=lambda q,**k:pg.locator(q).first.tap(**k)
+    J("st.vu={invite:2,admin:2};st.pin='';CMD.plAjoute({from:'deezer',id:'42'})");pg.wait_for_timeout(900);J("for(const t of st.playlists[0].tracks){t.uri='spotify:track:'+t.title;t.ms=30000}A.start()");pg.wait_for_timeout(1200)
+    ok('notification lancée',J("_v2.at(-1)[0]===true&&_v2.at(-1)[3]===true&&_dn===1"));r=J("new Promise(async ok=>{const o=setTimeout;let fini=0;const x={t:Date.now()-1,r:()=>fini=1};siestes.add(x);battement();ok(fini)})");ok('battement',r==1)
+    J("ordreNotif('pause')");pg.wait_for_timeout(1100);ok('pause depuis la notification',J("paused&&_v2.at(-1)[3]===false"));J("ordreNotif('pause')");pg.wait_for_timeout(900)
+    J("A.admin();render()");pg.wait_for_timeout(300)
+    if D:pg.screenshot(path=f'{D}/amb.png')
+    a0=J("libres().slice(0,2).map(i=>key(i.t))");t('[data-tri=file] .pts');t('[data-a=choix]:has-text("Retirer")');pg.wait_for_timeout(300);ok('retiré, annulation proposée',pg.locator('#toast.act [data-a=undo]').count()==1)
+    if D:pg.wait_for_timeout(300);pg.screenshot(path=f'{D}/undo.png')
+    J("st.sugs.push({id:'inv',t:{title:'Entre',artists:['Temps'],ms:9e3,uri:'spotify:track:E'},who:'',votes:1,at:Date.now(),ok:true})");t('#toast [data-a=undo]');pg.wait_for_timeout(300);ok('annulé',J("libres().slice(0,2).map(i=>key(i.t))")[0]==a0[0]);ok('suggestion arrivée entre-temps gardée',J("st.sugs.some(s=>s.id==='inv')"));J("st.sugs=[];st.file=[]")
+    J("faire('plSup',st.playlists[0].id)");pg.wait_for_timeout(200);ok('playlist supprimée',J('!st.playlists.length'));J("render()");t('.tetiere [data-a=undo]');pg.wait_for_timeout(300);ok('playlist revenue',J("st.playlists.length==1&&st.def.pl[0]==st.playlists[0].id&&st.playlists[0].tracks.length==3"))
+    r=J("""async()=>{const o={},c=key(st.cur.t);await CMD.plNouv('B');const b=st.playlists.find(p=>p.name==='B');b.tracks=[{title:'D9',artists:['Art D9'],ms:30000,uri:'spotify:track:D9'}];mix(b);await faire('lirePl',b.id);o.lance=st.cur.t.title==='D9'&&st.over.pl[0]===b.id;await CMD.annuler();o.revenu=key(st.cur.t)===c&&!st.over;
+     st.opt.passe=2;st.hist[0].at=Date.now();setPos(12e3);o.v1=passeVote('a').ok;o.double=!passeVote('a').ok;const k=key(st.cur.t);setPos(500);o.tot=!passeVote('b').ok;setPos(12e3);o.v2=passeVote('b').ok;await dors(1800);o.passe=key(st.cur.t)!==k;
+     const id=await CMD.amb({id:'danse',name:'Ça danse',mode:'pl',pl:[b.id],n:4,vol:80});await CMD.ambiance(id);o.amb=st.over.amb==='danse'&&st.cur.t.title==='D9';await dors(2700);o.vol=_vol===80;const s=await CMD.ambiance('apero').then(()=>0,e=>e.code);o.regler=s==='amb';CMD.over(null);return o}""");ok('annuler, vote, ambiance '+str(r),all(r.values()))
+    J("tab='reg';render()");t('[data-a=secdlg]');t('[data-v=fichiers]');pg.wait_for_timeout(500);ok('musiques choisies',J("st.sec.f.length==2&&st.sec.type=='fichiers'"))
+    if D:pg.screenshot(path=f'{D}/secours.png')
+    t('[data-a=secessai]');pg.wait_for_timeout(1500);ok('essai du secours',J("sec.on&&sec.essai&&_loc.startsWith('content://')&&['Zouk','Slow'].includes(st.cur.t.title)"));t('[data-a=secessai]');pg.wait_for_timeout(1500);ok('essai terminé',J("!sec.on&&!_loc&&running&&st.cur.via=='sp'"))
+    J("shut()");pl['coupe']=True;pg.wait_for_timeout(5500);J("coupure=Date.now()-9e3;setPos(st.cur.t.ms-800)");pg.wait_for_timeout(3500);ok('secours automatique',J("sec.on&&!sec.essai&&st.cur.via=='sec'&&!!_loc"));l1=J('_loc');J("finLocal(true)");ok('musique suivante',J('_loc')!=l1);J("A.skip()");ok('suivant en secours',J('_loc')==l1);J("A.toggle()");ok('pause en secours',J('_pl===true&&paused'));J("A.toggle()")
+    J("tab='direct';view='admin';render()");pg.wait_for_timeout(300)
+    if D:pg.screenshot(path=f'{D}/secours-on.png')
+    pl['coupe']=False;pg.wait_for_timeout(13500);ok('retour de Spotify',J("!sec.on&&!_loc&&st.cur?.via=='sp'&&running"));J("view='guest';render()");pg.wait_for_timeout(300)
+    if D:pg.screenshot(path=f'{D}/passe.png')
+    ok('aucune erreur '+str(errs),not errs);pg.close();VP=T;pl.pop('coupe')
     # ---- Vrai serveur, une tablette et trois appareils
     import subprocess,urllib.request
     ici=os.path.dirname(os.path.abspath(__file__));cl='/tmp/banc'

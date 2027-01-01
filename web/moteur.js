@@ -18,11 +18,11 @@ const DEMO=`Néon Pivoine|Minuit passé|198;Néon Pivoine|Rue des Lilas|214;Néo
 const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(t=>a.includes(t.artists[0]))});
 
 /* ---------- État enregistré sur la tablette ---------- */
-const KEY='lejuke1';
-function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],hist:[],fin:0,opt:{autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+const KEY='lejuke1';const AMB=()=>[{id:'apero',name:'Apéro',mode:'mix',pl:[],n:3,vol:35},{id:'danse',name:'Ça danse',mode:'mix',pl:[],n:4,vol:80},{id:'fin',name:'Fin de soirée',mode:'pl',pl:[],n:3,vol:30}];
+function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
  return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
  sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
- pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],hist:[],fin:0,opt:{autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
+ pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
 let st;if(!TELE)try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(st?.playlists){const f=fresh();st={...f,...st,opt:{...f.opt,...st.opt}}}else st=fresh();if(!st.v5){st.v5=1;if(st.vu)delete st.vu.admin}
 if(NATIF){const d=st.playlists.filter(p=>p.from==='demo').map(p=>p.id);if(d.length){const ok=i=>!d.includes(i);st.playlists=st.playlists.filter(p=>ok(p.id));st.def.pl=st.def.pl.filter(ok);if(!ok(st.fallback))st.fallback=st.playlists[0]?.id||'';st.slots=st.slots.filter(s=>{const n=s.pl.length;s.pl=s.pl.filter(ok);return s.mode==='sug'||s.pl.length||!n});if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id]}const f=t=>t?.uri?.startsWith('demo:');st.sugs=st.sugs.filter(s=>!f(s.t));st.recent=st.recent.filter(x=>!f(x.t));if(f(st.cur?.t))st.cur=null;if(f(st.lock?.t))st.lock=null}
@@ -111,7 +111,8 @@ async function callback(){const u=new URLSearchParams(location.search);if(!u.get
  try{await tokenReq({grant_type:'authorization_code',code:u.get('code'),redirect_uri:REDIR,code_verifier:p.v});st.cur=st.lock=null;st.sugs=st.sugs.filter(s=>!isDemo(s.t));st.recent=st.recent.filter(r=>!isDemo(r.t));toast('Spotify est connecté.')}catch(e){toast(e.message)}}
 const isDemo=t=>t?.uri?.startsWith('demo:');
 let refreshing;async function bearer(){if(!tok)throw Error('Spotify n’est pas connecté.');if(tok.x<Date.now()){refreshing??=tokenReq({grant_type:'refresh_token',refresh_token:tok.r}).finally(()=>refreshing=null);await refreshing}return tok.a}
-let waitUntil=0;async function api(m,path,body,again){if(Date.now()<waitUntil)throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1});const r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+await bearer(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
+/* Heure depuis laquelle Spotify est injoignable, ou 0. */
+let coupure=0;let waitUntil=0;async function api(m,path,body,again){if(Date.now()<waitUntil)throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1});let r;try{r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+await bearer(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)})}catch(e){if(!(e instanceof TypeError))throw e;coupure||=Date.now();throw Object.assign(Error('Internet est coupé.'),{soft:1,reseau:1})}coupure=0;
  if(r.status===401&&!again){tok.x=0;return api(m,path,body,1)}if(r.status===429){waitUntil=Date.now()+(+r.headers.get('Retry-After')||5)*1e3;throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1})}
  const x=await r.text();let j=null;try{j=x&&JSON.parse(x)}catch{}
  if(!r.ok)throw Object.assign(Error((r.status===404&&(appId=null),r.status===404)?'Appareil ou contenu introuvable sur Spotify.':r.status===403?'Spotify refuse : il faut un compte Premium, autorisé dans ton appli Spotify.':'Erreur Spotify '+r.status+(j?.error?.message?' : '+j.error.message:'')),{status:r.status,soft:r.status>=500});return j}
@@ -192,12 +193,12 @@ function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};
 let prepT;async function prepare(){if(!tok)return;const c=st.cur;for(const i of preview(5)){if(st.cur!==c)return;if(i.t.uri||i.t.dead)continue;try{await resolve(i.t)}catch(e){if(!e.nomatch)return}save();draw()}}
 async function pick(f){for(let i=0;i<12;i++){if(f&&i)throw Error('Ce morceau n’est pas disponible.');const it=f||st.lock||take(st,Date.now());if(!f)st.lock=null;if(!it)return null;if(isDemo(it.t)===reel()){it.t.dead=reel()?1:0;if(reel()||!isDemo(it.t))continue}if(banned(it.t))continue;try{if(reel())it.via=await resolve(it.t)}catch(e){if(e.nomatch)continue;if(!f)st.lock=it;throw e}if(banned(it.t))continue;return it}return null}
 /* Fondu du volume de la tablette : évite les coupures nettes. Le mélange de deux titres, lui, se règle dans Spotify. */
-let bas=false;const dors=ms=>new Promise(r=>setTimeout(r,ms)),fondable=()=>!!(NATIF?.fondu&&st.opt.fondu&&st.device==='sdk');
+let bas=false;const siestes=new Set,dors=ms=>new Promise(r=>{const x={t:Date.now()+ms,r};siestes.add(x);setTimeout(()=>{if(siestes.delete(x))r()},ms)}),fondable=()=>!!(NATIF?.fondu&&st.opt.fondu&&st.device==='sdk');
 async function baisse(ms=1200){if(bas||!fondable()||!running||paused||!st.cur||st.cur.t.ms-progress()<500)return;bas=true;NATIF.fondu(false,ms);await dors(ms+80)}
 function remonte(ms=1500){if(!bas)return;bas=false;NATIF.fondu(true,ms)}
 const finTot=()=>fondable()?2800:1400;
 /* f : morceau imposé tout de suite. Celui déjà envoyé à Spotify reste alors le suivant. */
-async function advance(f){if(busy)return false;busy=true;const garde=f&&st.lock;try{
+async function advance(f){if(busy)return false;if(sec.on&&!f){if(sec.type==='fichiers'){sec.i++;secFichier()}else NATIF.media(SP,'suivant','');return}busy=true;const garde=f&&st.lock;try{
   if(!f&&tok&&st.lock?.queued&&st.cur?.via!=='dz'){const l=st.lock;await baisse();await api('POST','/me/player/next'+await dev());if(banned(l.t)){st.lock=null}else{setCur(l);return}}
   const it=await pick(f);if(!it){running=false;err=reel()?'Aucun morceau à jouer. Ajoute une playlist.':'Aucun morceau à jouer. Ajoute une playlist ou lève une interdiction.';return}
   await baisse(f?450:1200);const av=st.cur?.via;try{if(it.via==='dz'){if(tok&&av!=='dz')await api('PUT','/me/player/pause'+await dev()).catch(()=>{});dz={t0:Date.now(),vu:0,essai:0};if(!NATIF.deezer(String(it.t.dz)))throw Error("Impossible d'ouvrir l'appli Deezer.")}
@@ -205,7 +206,7 @@ async function advance(f){if(busy)return false;busy=true;const garde=f&&st.lock;
   setCur(it);if(garde)st.lock=garde;if(f)st.recent.unshift({k:key(it.t),at:Date.now(),t:it.t,who:it.who,src:it.src})}catch(e){if(garde)st.lock=garde;err=e.message;errC=e.code||'';grace=Date.now()+5e3}finally{busy=false;if(st.cur?.via!=='dz'||err)setTimeout(remonte,300);save();draw()}}
 async function start(){try{sdk?.activateElement?.()}catch{}running=true;err=errC='';wake();if(tok&&st.cur&&st.cur.via!=='dz'){try{const p=await api('GET','/me/player');if(p?.is_playing&&same(p.item,st.cur.t)){setPos(p.progress_ms);draw();return}}catch{}}
  st.cur=null;if(st.lock)st.lock.queued=false;await advance();if(err&&!st.cur)running=false;draw()}
-async function toggle(){if(!running)return start();const etait=paused;try{if(etait){if(fondable()&&!bas){bas=true;NATIF.fondu(false,0)}}else await baisse(700);if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}setTimeout(()=>remonte(etait?1200:0),etait?250:600);draw()}
+async function toggle(){if(!running)return start();if(sec.on){paused=!paused;sec.type==='fichiers'?NATIF.pauseLocal(paused):NATIF.media(SP,paused?'pause':'play','');setPos(progress());draw();return}const etait=paused;try{if(etait){if(fondable()&&!bas){bas=true;NATIF.fondu(false,0)}}else await baisse(700);if(st.cur?.via==='dz')NATIF.media('deezer.android.app',paused?'play':'pause','');else if(st.cur?.via==='sp')await api('PUT','/me/player/'+(paused?'play':'pause')+await dev());const p=progress();paused=!paused;setPos(p);grace=Date.now()+4e3}catch(e){err=e.message}setTimeout(()=>remonte(etait?1200:0),etait?250:600);draw()}
 const same=(i,t)=>!!i&&(i.uri===t.uri||key(spT(i))===key(t));
 /* Suit l'appli Deezer grâce à l'accès aux notifications : position, titre, fin du morceau. */
 let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deezer.android.app')),age=Date.now()-dz.t0;
@@ -225,9 +226,12 @@ let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polli
  }catch(e){if(!e.soft)err=e.message}finally{polling=false;draw()}}
 let lock;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(running)wake();draw()}});
-setInterval(()=>{if(TELE)return tick();if(st.fin&&st.fin<=Date.now()){st.fin=0;save();if(running&&!paused)toggle()}
+/* Le battement de la notification prend le relais si la page est ralentie en arrière-plan. */
+let bouT=0;window.battement=()=>{const n=Date.now();for(const x of siestes)if(x.t<=n){siestes.delete(x);x.r()}if(n-bouT>850)boucle()};
+function boucle(){bouT=Date.now();if(TELE)return tick();veille();if(sec.on){secBoucle();return tick()}secVeille();if(st.fin&&st.fin<=Date.now()){st.fin=0;save();if(running&&!paused)toggle()}
  if(running&&!busy&&!paused){const x=st.rdv.find(r=>r.exact&&r.at<=Date.now()+(fondable()?1300:200)&&r.at>Date.now()-6e5);if(x&&!banned(x.t)){st.rdv=st.rdv.filter(r=>r!==x);advance({t:x.t,who:'',src:'Programmé'})}}
  if(st.rdv.some(r=>r.at<Date.now()-108e5)){st.rdv=st.rdv.filter(r=>r.at>=Date.now()-108e5);save()}
  if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finTot())advance();else if(Date.now()-lastPoll>(left<4e3||left>25e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
- if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()},1000);
+ if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()}
+setInterval(()=>{if(Date.now()-bouT>850)boucle()},1000);
 

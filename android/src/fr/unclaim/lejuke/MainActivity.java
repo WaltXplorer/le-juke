@@ -1,12 +1,14 @@
 package fr.unclaim.lejuke;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -22,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -38,6 +41,7 @@ import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.Socket;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.SynchronousQueue;
@@ -52,6 +56,8 @@ public class MainActivity extends Activity {
     // Domaine réservé par Google aux fichiers embarqués : rien ne part sur le réseau.
     static final String HOTE = "appassets.androidplatform.net";
     WebView web;
+    Local local;
+    volatile boolean devant;
     Fondu son;
     // Communs à toutes les ouvertures de l'écran : le serveur garde ainsi le même port quand Android recrée l'activité.
     static Serveur serveur;
@@ -66,7 +72,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(0x80); // écran toujours allumé
         son = new Fondu();
         son.retablir();
-        web = new WebView(this);
+        local = new Local(this);
+        web = new Ecran(this);
         web.setBackgroundColor(0xff0a0d14);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -77,6 +84,43 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Pont(), "Natif");
         setContentView(web);
         charger(getIntent());
+    }
+
+    /** Page web qui continue de tourner quand l'écran est quitté, tant que la notification de lecture est là. */
+    static class Ecran extends WebView {
+        Ecran(Context c) { super(c); }
+        @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(Veille.debout ? 0 : v); }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        devant = true;
+        js("document.dispatchEvent(new Event('visibilitychange'))");
+    }
+
+    @Override protected void onPause() { devant = false; super.onPause(); }
+
+    /** Musiques choisies sur la tablette : on garde le droit de les lire, et on donne leur nom à l'interface. */
+    @Override protected void onActivityResult(int code, int ok, Intent i) {
+        super.onActivityResult(code, ok, i);
+        if (code != 8 || ok != -1 || i == null) return;
+        final List<Uri> l = new ArrayList<Uri>();
+        ClipData c = i.getClipData();
+        if (c != null) for (int n = 0; n < c.getItemCount() && n < 300; n++) l.add(c.getItemAt(n).getUri());
+        else if (i.getData() != null) l.add(i.getData());
+        new Thread(new Runnable() { @Override public void run() {
+            JSONArray r = new JSONArray();
+            for (Uri u : l) {
+                try { getContentResolver().takePersistableUriPermission(u, 1); } catch (RuntimeException e) { continue; }
+                String nom = "";
+                try {
+                    Cursor q = getContentResolver().query(u, new String[]{"_display_name"}, null, null, null);
+                    if (q != null) try { if (q.moveToFirst() && q.getString(0) != null) nom = q.getString(0); } finally { q.close(); }
+                } catch (RuntimeException e) { /* sans nom */ }
+                try { r.put(new JSONObject().put("u", u.toString()).put("n", nom)); } catch (JSONException e) { /* ignoré */ }
+            }
+            js("window.sonsChoisis&&sonsChoisis(" + r.toString().replace("\u2028", "").replace("\u2029", "") + ")");
+        } }).start();
     }
 
     /** Ouvre l'interface ; au retour de Spotify, lui transmet le code de connexion. */
@@ -107,7 +151,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() { web.evaluateJavascript("window.retour&&retour()", null); }
 
-    @Override protected void onDestroy() { if (ici == this) { ici = null; ferme(); } son.retablir(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (ici == this) { ici = null; ferme(); if (Veille.debout) stopService(new Intent(this, Veille.class)); } local.arrete(); son.retablir(); web.destroy(); super.onDestroy(); }
 
     /** Fait répondre l'interface à une demande venue d'un autre appareil. */
     static class Relais implements Serveur.Source {
@@ -284,8 +328,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean spotify() {
             Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
             if (i == null) return false;
+            boolean etait = devant;
             startActivity(i);
-            revenir(4000);
+            if (etait) revenir(4000);
             return true;
         }
 
@@ -293,9 +338,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean deezer(String id) {
             if (!id.matches("[0-9]+")) return false;
             Intent i = new Intent("android.intent.action.VIEW", Uri.parse("deezer://www.deezer.com/track/" + id + "?autoplay=true"));
+            boolean etait = devant; // si on utilisait une autre appli, on n'y revient pas de force
             try { startActivity(i.setPackage("deezer.android.app").addFlags(0x10000000)); }
             catch (RuntimeException e) { return false; }
-            revenir(4000);
+            if (etait) revenir(4000);
             return true;
         }
 
@@ -328,6 +374,8 @@ public class MainActivity extends Activity {
                 if (c == null) return;
                 if ("play".equals(ordre)) c.getTransportControls().play();
                 else if ("pause".equals(ordre)) c.getTransportControls().pause();
+                else if ("suivant".equals(ordre)) c.getTransportControls().skipToNext();
+                else if ("uri".equals(ordre) && texte.matches("spotify:playlist:[A-Za-z0-9]+")) c.getTransportControls().playFromUri(Uri.parse(texte), new Bundle());
                 else if ("va".equals(ordre) && texte.matches("\\d{1,8}")) c.getTransportControls().seekTo(Long.parseLong(texte));
                 else if ("cherche".equals(ordre)) c.getTransportControls().playFromSearch(texte, new Bundle());
             } catch (SecurityException e) { /* accès aux notifications non accordé */ }
@@ -343,7 +391,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean dessus() { return Settings.canDrawOverlays(MainActivity.this); }
 
         @JavascriptInterface public void reglage(String quoi) {
-            Intent i = "bluetooth".equals(quoi) ? new Intent("android.settings.BLUETOOTH_SETTINGS") : "dessus".equals(quoi) ? new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:fr.unclaim.lejuke"))
+            if ("notif".equals(quoi)) { notifs(true); return; }
+            Intent i = "batterie".equals(quoi) ? new Intent("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", Uri.parse("package:fr.unclaim.lejuke")) : "bluetooth".equals(quoi) ? new Intent("android.settings.BLUETOOTH_SETTINGS") : "dessus".equals(quoi) ? new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:fr.unclaim.lejuke"))
                                              : new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
             try { startActivity(i); } catch (RuntimeException e) { /* écran absent sur cette tablette */ }
         }
@@ -404,6 +453,58 @@ public class MainActivity extends Activity {
                 js("window.rep&&rep('" + id + "'," + JSONObject.quote(r == null ? "" : r) + ")");
             } }).start();
         }
+
+        /** Tient l'appli éveillée pendant la lecture, et met la notification à jour. */
+        @JavascriptInterface public void veille(final boolean oui, final String titre, final String artiste, final boolean joue) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Veille.titre = titre;
+                Veille.artiste = artiste;
+                Veille.joue = joue;
+                Intent i = new Intent(MainActivity.this, Veille.class);
+                try {
+                    if (!oui) { if (Veille.debout) startService(i.setAction(Veille.FIN)); }
+                    else if (Veille.debout) startService(i);
+                    else if (devant) startForegroundService(i);
+                } catch (RuntimeException e) { /* Android refuse : la lecture continue tant que l'écran reste ouvert */ }
+            } });
+        }
+
+        /** Autorisations utiles en arrière-plan. */
+        @JavascriptInterface public String fond() {
+            boolean n = ((NotificationManager) getSystemService("notification")).areNotificationsEnabled();
+            boolean b = ((PowerManager) getSystemService("power")).isIgnoringBatteryOptimizations("fr.unclaim.lejuke");
+            return "{\"notif\":" + n + ",\"batterie\":" + b + "}";
+        }
+
+        @JavascriptInterface public void demandeNotif() { notifs(false); }
+
+        void notifs(final boolean insiste) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0 && (!insiste || shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")))
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                    else if (insiste) startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", "fr.unclaim.lejuke"));
+                } catch (RuntimeException e) { /* réglage absent */ }
+            } });
+        }
+
+        /** Musique de secours enregistrée sur la tablette. */
+        @JavascriptInterface public void choisirSons() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivityForResult(new Intent("android.intent.action.OPEN_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("audio/*").putExtra("android.intent.extra.ALLOW_MULTIPLE", true).addFlags(65), 8); }
+                catch (RuntimeException e) { js("window.sonsChoisis&&sonsChoisis(null)"); }
+            } });
+        }
+
+        @JavascriptInterface public void sonLocal(final String uri) {
+            runOnUiThread(new Runnable() { @Override public void run() { if (uri == null || uri.isEmpty()) local.arrete(); else local.lance(uri); } });
+        }
+
+        @JavascriptInterface public void pauseLocal(final boolean oui) {
+            runOnUiThread(new Runnable() { @Override public void run() { local.pause(oui); } });
+        }
+
+        @JavascriptInterface public String etatLocal() { return local.etat(); }
 
         /** Volume de la musique, de 0 à 100. */
         @JavascriptInterface public int volume() { return son.lit(); }

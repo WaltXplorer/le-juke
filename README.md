@@ -18,6 +18,11 @@ Réglages, « Mise à jour » : l'appli compare sa version à `version.json` et 
 
 Le lecteur est en bas : précédent, lecture, suivant, position, volume et sortie du son. Un appui sur un morceau le lance ; un appui sur une playlist l'ouvre. Le mode simple montre l'essentiel ; le mode avancé (dans Réglages) ajoute les horaires, les règles et les réglages fins.
 
+## Ne jamais couper
+
+- Une notification garde la lecture active quand on quitte l'écran, avec précédent, pause et suivant. Dans Réglages, « Ne jamais couper », autorise l'appli à rester active.
+- Si Internet coupe, une musique de secours prend le relais à la fin du morceau : des fichiers de la tablette (le plus sûr), ou une playlist téléchargée dans Spotify (à essayer avant). Spotify reprend seul au retour de la connexion.
+
 ## Plusieurs appareils
 
 Une tablette joue la musique. Touche « Relier un téléphone », à l'accueil ou dans l'admin. Les autres, sur le même Wi-Fi, ouvrent l'appli et choisissent « Il commande une autre tablette », ou scannent le QR code dans un navigateur (iPhone et ordinateur compris). Les invités cherchent, proposent et votent ; l'admin demande le code.
@@ -28,7 +33,7 @@ Le Wi-Fi doit laisser les appareils se voir : les réseaux « invité » le bloq
 
 ## Revenir à une version précédente
 
-[Le-Juke-4.1.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-4.1.apk) ou [Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.
+[Le-Juke-5.2.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-5.2.apk) ou [Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.
 
 ## Spotify ou Deezer ?
 
@@ -36,7 +41,7 @@ La recherche interroge les deux catalogues et réunit les doublons. Spotify joue
 
 ## Le code
 
-- `web/moteur.js` : lecture, programmation, recherche. `web/reseau.js` : les commandes et la liaison entre appareils. `web/vue.js` et `web/vue.css.html` : les écrans. `web/assemble.py` réunit tout dans `web/index.html`. `web/test.py` : les tests.
+- `web/moteur.js` : lecture, programmation, recherche. `web/reseau.js` : les commandes et la liaison entre appareils. `web/secours.js` : annulation, vote pour passer, ambiances, musique de secours, arrière-plan. `web/vue.js` et `web/vue.css.html` : les écrans. `web/assemble.py` réunit tout dans `web/index.html`. `web/test.py` : les tests.
 - `android/src` : l'enveloppe Android. `android/stubs` : signatures Android, pour compiler sans le SDK.
 - `android/essai/Banc.java` : le vrai serveur de l'appli, lancé sur ordinateur pour les tests (demande un JDK).
 - `android/fabrique.sh` : fabrique l'APK signé.

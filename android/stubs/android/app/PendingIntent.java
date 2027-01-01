@@ -1,0 +1,2 @@
+package android.app;
+public final class PendingIntent{public static PendingIntent getService(android.content.Context c,int r,android.content.Intent i,int f){return null;}public static PendingIntent getActivity(android.content.Context c,int r,android.content.Intent i,int f){return null;}}
