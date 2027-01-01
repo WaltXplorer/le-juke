@@ -10,6 +10,10 @@ Le jukebox de la soirée, pour tablette Android. Les invités cherchent, propose
 2. Sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), avec le compte Premium, crée une app : coche « Web API » et mets `lejuke://callback` dans « Redirect URIs ».
 3. Ouvre Le Juke et suis les étapes de l'accueil : Spotify, Deezer, playlist, code admin.
 
+## Mettre à jour
+
+Réglages, « Mise à jour » : l'appli compare sa version à `version.json` et propose le téléchargement. Pour publier une version, change ensemble `version.json` et `android/projet/apktool.yml`.
+
 ## L'admin
 
 Le lecteur est en bas : précédent, lecture, suivant, position, volume et sortie du son. Un appui sur un morceau le lance ; un appui sur une playlist l'ouvre. Le mode simple montre l'essentiel ; le mode avancé (dans Réglages) ajoute les horaires, les règles et les réglages fins.

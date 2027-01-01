@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pl={'uri':None,'t0':0,'dur':30000,'q':[],'log':[]};import time
     def tr(n,isrc='X'):return {'type':'track','uri':'spotify:track:'+n,'name':n,'artists':[{'name':'Art '+n}],'album':{'images':[{'url':'https://i.test/a'}]},'duration_ms':30000,'explicit':False,'external_ids':{'isrc':isrc}}
     def adv():
-        while pl['uri'] and (time.time()-pl['t0'])*1000>30000:
+        while pl['uri'] and 'stop' not in pl and (time.time()-pl['t0'])*1000>30000:
             if pl['q']:pl['uri']=pl['q'].pop(0);pl['t0']+=30
             else:pl['uri']=None
     def spot(rt):
@@ -39,16 +39,18 @@ with sync_playwright() as p:
                 return rt.fulfill(body=cb+'('+json.dumps({'data':[A(1,'Karaoke Tube','Karaoke Star','K1'),A(2,'Tube','Vrai','V1'),A(7,'Tube','vrai','V2'),A(8,'Tubé (feat. Zed)','Vraï','V3'),A(3,'Tube Rare','Inconnu','R1')]})+')',content_type='text/javascript')
             d={'title':'Soirée Vinz','nb_tracks':3} if '/tracks' not in u else {'data':[{'id':50+i,'isrc':f'I{i}','title':f'D{i}','artist':{'name':f'Art D{i}'},'album':{},'duration':30} for i in range(3)]}
             return rt.fulfill(body=f'{cb}({json.dumps(d)})',content_type='text/javascript')
+        if 'raw.githubusercontent' in u:return rt.fulfill(json={'v':pl.get('ver','9.1'),'quoi':'<b>Du neuf</b>'},headers=H)
         if 'sdk.scdn' in u:return rt.fulfill(body="window.Spotify={Player:class{addListener(k,f){if(k=='ready')setTimeout(()=>f({device_id:'SDK'}),50)}connect(){}activateElement(){}disconnect(){}}};onSpotifyWebPlaybackSDKReady()",content_type='text/javascript')
         if 'api.spotify.com' not in u:return rt.abort()
         path=u.split('/v1')[1];adv();j=None
         if path.startswith('/search') and 'type=playlist' in path:j={'playlists':{'items':[None,{'id':'A'*22,'name':'Spot','tracks':{'total':9}}]}}
         elif path.startswith('/search'):
             m=re.search(r'isrc%3AI(\d)',path);j={'tracks':{'items':[] if m and m[1]=='1' else [tr('D'+m[1])] if m else [dict(tr('Tube','V1'),artists=[{'name':'Vrai'}])] if 'q=tube' in path and 'offset=0' in path else []}}
-        elif path.startswith('/me/player/play') and not rq.post_data:pl['log'].append('reprise')
-        elif path.startswith('/me/player/play'):pl.update(uri=json.loads(rq.post_data)['uris'][0],t0=time.time());pl['log'].append('play '+pl['uri'][-2:]+' '+path[-6:])
+        elif path.startswith('/me/player/play') and not rq.post_data:pl['log'].append('reprise');pl['t0']+=time.time()-pl.pop('stop',time.time())
+        elif path.startswith('/me/player/pause'):pl.setdefault('stop',time.time())
+        elif path.startswith('/me/player/play'):pl.pop('stop',None);pl.update(uri=json.loads(rq.post_data)['uris'][0],t0=time.time());pl['log'].append('play '+pl['uri'][-2:]+' '+path[-6:])
         elif path.startswith('/me/player/queue'):x=re.search('uri=([^&]+)',path)[1].replace('%3A',':');pl['q'].append(x);pl['log'].append('queue '+x[-2:])
-        elif path.startswith('/me/player/next'):pl.update(uri=pl['q'].pop(0),t0=time.time());pl['log'].append('next')
+        elif path.startswith('/me/player/next'):pl.pop('stop',None);pl.update(uri=pl['q'].pop(0),t0=time.time());pl['log'].append('next')
         elif path=='/me/player/devices':
             pl['dv']=pl.get('dv',0)+1;j={'devices':[] if pl['dv']==1 else [{'id':'TV','name':'Salon','type':'TV'},{'id':'TAB','name':'Galaxy Tab','type':'Tablet'}]}
         elif path=='/me/player' and rq.method=='PUT':pl['log'].append('sortie '+json.loads(rq.post_data)['device_ids'][0])
@@ -57,7 +59,7 @@ with sync_playwright() as p:
         elif path.startswith('/me/playlists'):j={'items':[{'id':'B'*22,'name':'Route','items':{'total':12}}]}
         elif path.startswith('/me/player/volume'):pl['log'].append('vol '+re.search(r'percent=(\d+)',path)[1])
         elif path=='/me/player':
-            if pl['uri']:j={'is_playing':True,'progress_ms':int((time.time()-pl['t0'])*1000),'item':tr(pl['uri'][14:])}
+            if pl['uri']:j={'is_playing':'stop' not in pl,'progress_ms':int((pl.get('stop',time.time())-pl['t0'])*1000),'item':tr(pl['uri'][14:])}
         rt.fulfill(status=200 if j else 204,json=j,headers=H) if j else rt.fulfill(status=204,headers=H)
 
     N="""window._dz=null;window._f=[];window.Natif={fondu(h,ms){_f.push([h,ms])},nom:()=>'Galaxy Tab',modele:()=>'SM-X200',spotify(){window._sp=(window._sp||0)+1;return true},ouvrir(u){window._u=u;return true},verrou(b){window._v=b},installe:()=>true,dessus:()=>window._ok||false,reglage(k){window._r=k;window._ok=true},copie(t){window._c=t},
@@ -119,7 +121,7 @@ with sync_playwright() as p:
         for i in range(25):
             for x in('[data-t=direct]','[data-a=now]','[data-a=edok]','[data-a=overstop]','[data-t=prog]'):t(x)
         ok('125 touches rapides, aucune perdue',J("tab=='prog'&&!st.over"))
-        t('[data-t=reg]');cap('H-reglages');t('[data-a=verrou]');ok('blocage',J('_v===true'));t('[data-a=verrou]')
+        t('[data-t=reg]');cap('H-reglages');ok('mise à jour signalée',pg.locator('#tabs .point').count()==1 and pg.locator('#pane b b').count()==0 and '<b>Du neuf' in pg.inner_text('#pane'));t('[data-a=majprend]');cap('H-maj');t('[data-a=majgo]');ok('téléchargement',J('_u')=='https://github.com/WaltXplorer/le-juke/raw/main/Le-Juke.apk');pl['ver']=J('VERSION_APP');J('verifie()');pg.wait_for_timeout(300);ok('à jour',J("maj.etat=='ajour'") and pg.locator('#tabs .point').count()==0);pl['ver']='9.1';t('[data-a=verrou]');ok('blocage',J('_v===true'));t('[data-a=verrou]')
         pl['q'].clear();J("st.lock=null;CMD.ensuite({dz:3,title:'Tube Rare',artists:['Inconnu'],ms:8000});st.playlists[0].tracks[1].noDz=Date.now()");J('_f.length=0');t('[data-a=skip]');pg.wait_for_timeout(3900);ok('relais Deezer',J("st.cur.via=='dz'&&_dz.id=='3'"));pg.wait_for_timeout(7500);ok('volume baissé puis remonté '+str(J('_f')),J("_f.length>=4&&_f.every((x,i)=>x[0]===!!(i%2))"));ok('retour à Spotify',J("st.cur.via=='sp'&&_m.includes('pause')"))
         J("retour()");J("retour()");ok('bouton retour',J("view=='guest'"));ok('aucune erreur '+str(errs),not errs);pg.close()
     VP=T;pg,errs=page();J=pg.evaluate;pg.locator('[data-a=start]').tap();pg.wait_for_timeout(300);ok('démo web',J("running&&st.cur.via===undefined"))

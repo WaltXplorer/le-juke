@@ -6,6 +6,13 @@ const PONT=window.Natif||null;let ROLE=null;try{ROLE=JSON.parse(localStorage.get
 const TELE=document.documentElement.hasAttribute('data-tele')||!!(PONT&&ROLE?.hote),NATIF=TELE?null:PONT;
 const MODES={mix:'Playlist + suggestions',pl:'Que la playlist',sug:'Que les suggestions'}, DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 
+/* ---------- Mise à jour ----------
+   L'appli compare sa version à celle publiée sur GitHub. L'adresse de téléchargement est fixe : rien de ce qui est lu ne peut la changer. */
+const VERSION_APP='%VERSION%',DEPOT='WaltXplorer/le-juke',APK='https://github.com/'+DEPOT+'/raw/main/Le-Juke.apk';
+let maj={etat:'',v:'',quoi:''};const plusRecent=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);return(x[0]-y[0]||(x[1]||0)-(y[1]||0))>0};
+async function verifie(){maj.etat='cherche';try{const r=await fetch('https://raw.githubusercontent.com/'+DEPOT+'/main/version.json?'+Math.floor(Date.now()/6e4),{cache:'no-store',signal:AbortSignal.timeout?.(1e4)}),j=await r.json(),v=String(j.v);if(!r.ok||!/^\d+\.\d+$/.test(v))throw 0;maj={etat:plusRecent(v,VERSION_APP)?'neuve':'ajour',v,quoi:String(j.quoi||'').slice(0,160)}}catch{maj.etat='echec'}draw()}
+if(PONT){setTimeout(verifie,5e3);setInterval(verifie,216e5)}
+
 /* ---------- Morceaux de démonstration (inventés) ---------- */
 const DEMO=`Néon Pivoine|Minuit passé|198;Néon Pivoine|Rue des Lilas|214;Néon Pivoine|On danse encore|187;Néon Pivoine|Sirop de grenadine|205;Les Vagabonds du Lac|Barque à moteur|231;Les Vagabonds du Lac|Septembre en chemise|244;Les Vagabonds du Lac|Le dernier ferry|219;Mado Kessler|Velours|176;Mado Kessler|Pas ce soir|192;Mado Kessler|Téléphone fixe|208;DJ Tournesol|Plein sud|254;DJ Tournesol|Climatisation|238;DJ Tournesol|Ventilo (club mix)|301;Orchestre Pamplemousse|Mambo du parking|202;Orchestre Pamplemousse|Cha-cha des voisins|189;Orchestre Pamplemousse|Rumba vaisselle|211;Kilomètre 12|Autoroute A7|227;Kilomètre 12|Aire de repos|241;Kilomètre 12|Péage|183;Salomé Tran|Papier de riz|196;Salomé Tran|Lune basse|222;Salomé Tran|Deux cafés|179;Grand Frisson|Bretelles|233;Grand Frisson|Orage magnétique|262;Grand Frisson|Volume onze|248;Ti-Jo Baptiste|Soleil créole|207;Ti-Jo Baptiste|Zouk du dimanche|236;Ti-Jo Baptiste|Pieds nus|215;Clap Clap Club|Mains en l'air|185;Clap Clap Club|Encore une|193;Clap Clap Club|Confettis|201;Hôtel Mirage|Chambre 204|256;Hôtel Mirage|Piscine vide|229;Hôtel Mirage|Room service|217`.split(';').map(x=>{const[a,t,s]=x.split('|');return{uri:'demo:'+t,title:t,artists:[a],ms:s*1000,explicit:t==='Volume onze'}});
 const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(t=>a.includes(t.artists[0]))});

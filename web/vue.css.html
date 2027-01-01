@@ -107,10 +107,10 @@ ol.how{padding:0;margin:18px 0 0;list-style:none;counter-reset:n;display:grid;ga
 #tabs button{border-radius:18px;min-height:56px}#tabs [aria-current]{box-shadow:none;background:var(--trait)}#tabs [aria-current] svg{color:#ff5c74}
 #lect{margin:0 12px 12px;border:0;border-radius:26px;box-shadow:0 -8px 40px rgba(0,0,0,.35)}.ltap{border-radius:18px}.ltap .cv{border-radius:14px}
 .gliss::before{height:6px;margin-top:-3px;border-radius:3px}.gliss::after{width:18px;height:18px;margin:-9px}.lpos .gliss{height:36px}.pts{width:50px;height:50px}.x-ferme{border-radius:50%;background:var(--trait);width:44px;height:44px;right:18px;top:18px;color:var(--encre)}
-#pad button{transition:background .12s,transform .12s}#pad button:active{transform:scale(.93)}.poignee{display:none}
+#pad button{transition:background .12s,transform .12s}#pad button:active{transform:scale(.93)}.point{width:9px;height:9px;border-radius:50%;background:var(--rouge);margin-left:auto}#tabs button{position:relative}
 @media(max-width:700px){
 #lect{margin:0 8px 6px;padding:8px;border-radius:24px}#lect>.bar{top:auto;bottom:0;left:26px;right:26px;border-radius:2px;height:3px;background:none}#lect.ouv{padding-top:4px}#lbout .rond{width:48px;height:48px}
-#tabs{border-top:0;padding:2px 6px calc(6px + env(safe-area-inset-bottom))}#tabs button{min-height:58px;border-radius:0}#tabs [aria-current]{background:none}#tabs button svg{box-sizing:content-box;padding:4px 14px;border-radius:16px;transition:background var(--vite)}#tabs [aria-current] svg{background:var(--trait)}#tabs button{font-size:11.5px;gap:2px}
+#tabs{border-top:0;padding:2px 6px calc(6px + env(safe-area-inset-bottom))}#tabs button{min-height:58px;border-radius:0}#tabs [aria-current]{background:none}#tabs button svg{box-sizing:content-box;padding:4px 14px;border-radius:16px;transition:background var(--vite)}#tabs [aria-current] svg{background:var(--trait)}#tabs button{font-size:11.5px;gap:2px}.point{position:absolute;top:8px;left:calc(50% + 12px)}
 /* Les fenêtres montent du bas, à portée de pouce. On les referme en les tirant vers le bas. */
 dialog{width:100vw;max-width:none;margin:auto 0 0;border-radius:28px 28px 0 0;padding:30px 20px calc(24px + env(safe-area-inset-bottom));max-height:92dvh}dialog[open]{animation:feuille .32s var(--c)}@keyframes feuille{from{transform:translateY(60%)}}
 dialog::before{content:"";position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#4a5468}.x-ferme{top:22px}
