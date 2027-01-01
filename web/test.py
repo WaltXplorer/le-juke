@@ -25,8 +25,8 @@ with sync_playwright() as p:
     pl={'uri':None,'t0':0,'dur':30000,'q':[],'log':[]};import time
     def tr(n,isrc='X'):return {'type':'track','uri':'spotify:track:'+n,'name':n,'artists':[{'name':'Art '+n}],'album':{'images':[{'url':'https://i.test/a'}]},'duration_ms':30000,'explicit':False,'external_ids':{'isrc':isrc}}
     def adv():
-        while pl['uri'] and 'stop' not in pl and (time.time()-pl['t0'])*1000>30000:
-            if pl['q']:pl['uri']=pl['q'].pop(0);pl['t0']+=30
+        while pl['uri'] and 'stop' not in pl and (time.time()-pl['t0'])*1000>30000-pl.get('mix',0)*1000:
+            if pl['q']:pl['uri']=pl['q'].pop(0);pl['t0']+=30-pl.get('mix',0);pl['log'].append('enchaine')
             else:pl['uri']=None
     def spot(rt):
         rq=rt.request;u=rq.url;H={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
@@ -62,7 +62,7 @@ with sync_playwright() as p:
             if pl['uri']:j={'is_playing':'stop' not in pl,'progress_ms':int((pl.get('stop',time.time())-pl['t0'])*1000),'item':tr(pl['uri'][14:])}
         rt.fulfill(status=200 if j else 204,json=j,headers=H) if j else rt.fulfill(status=204,headers=H)
 
-    N="""window._dz=null;window._f=[];window.Natif={fondu(h,ms){_f.push([h,ms])},nom:()=>'Galaxy Tab',modele:()=>'SM-X200',spotify(){window._sp=(window._sp||0)+1;return true},ouvrir(u){window._u=u;return true},verrou(b){window._v=b},installe:()=>true,dessus:()=>window._ok||false,reglage(k){window._r=k;window._ok=true},copie(t){window._c=t},
+    N="""window._dz=null;window._f=[];window.Natif={fondu(h,ms){_f.push([h,ms])},nom:()=>'Galaxy Tab',modele:()=>'SM-X200',spotify(){window._sp=(window._sp||0)+1;return true},spotifyReglages(){window._spr=1;return true},ouvrir(u){window._u=u;return true},verrou(b){window._v=b},installe:()=>true,dessus:()=>window._ok||false,reglage(k){window._r=k;window._ok=true},copie(t){window._c=t},
      suivre(u,id){window._l=u;setTimeout(()=>rep(id,u.includes('bon')?'deezer.com/playlist/42':''),200)},
      deezer(id){window._dz={id,t0:Date.now(),t:id=='3'?'Tube Rare':'D'+(id-50),on:true};return true},media(p,o,x){(window._m=window._m||[]).push(o);if(o=='pause'&&_dz)_dz.on=false},etat(){return JSON.stringify({acces:!!window._ok,joue:!!(_dz&&_dz.on),pos:_dz?Date.now()-_dz.t0:0,titre:_dz?_dz.t:''})}};"""
     TK="localStorage.getItem('lejuke_tok')||localStorage.setItem('lejuke_tok',JSON.stringify({a:'x',r:'y',x:Date.now()+36e5}));"
@@ -123,7 +123,21 @@ with sync_playwright() as p:
         ok('125 touches rapides, aucune perdue',J("tab=='prog'&&!st.over"))
         t('[data-t=reg]');cap('H-reglages');ok('mise à jour signalée',pg.locator('#tabs .point').count()==1 and pg.locator('#pane b b').count()==0 and '<b>Du neuf' in pg.inner_text('#pane'));t('[data-a=majprend]');cap('H-maj');t('[data-a=majgo]');ok('téléchargement',J('_u')=='https://github.com/WaltXplorer/le-juke/raw/main/Le-Juke.apk');pl['ver']=J('VERSION_APP');J('verifie()');pg.wait_for_timeout(300);ok('à jour',J("maj.etat=='ajour'") and pg.locator('#tabs .point').count()==0);pl['ver']='9.1';t('[data-a=verrou]');ok('blocage',J('_v===true'));t('[data-a=verrou]')
         pg.wait_for_timeout(1500);pl['q'].clear();pl['t0']=time.time();J("setPos(0);st.lock=null;CMD.ensuite({dz:3,title:'Tube Rare',artists:['Inconnu'],ms:8000});st.playlists[0].tracks[1].noDz=Date.now()");J('_f.length=0');t('[data-a=skip]');pg.wait_for_timeout(3900);ok('relais Deezer',J("st.cur.via=='dz'&&_dz.id=='3'"));pg.wait_for_timeout(7500);ok('volume baissé puis remonté '+str(J('_f')),J("_f.length>=4&&_f.every((x,i)=>x[0]===!!(i%2))"));ok('retour à Spotify',J("st.cur.via=='sp'&&_m.includes('pause')"))
-        J("retour()");J("retour()");ok('bouton retour',J("view=='guest'"));ok('aucune erreur '+str(errs),not errs);pg.close()
+        # fondu enchaîné : Spotify superpose, Le Juke le mesure et n'y touche pas
+        if nom=='tab':
+            J("st.mix={l:[]};st.opt.deezer=false;view='admin';tab='direct';render()");ok('fondu proposé',pg.locator('#pane [data-a=mixdlg]').count()==1);t('#pane [data-a=mixdlg]');cap('K-fondu');t('[data-a=mixouvre]');ok('ouvre Spotify',J('_spr')==1);t('[data-a=mixfait]');ok('mesure en attente',J('st.mix.vu==1&&!mixVu()'))
+            def enchaine(m):
+                pl['mix']=m;J("CMD.va(8000)");pl['log'].clear();J('_f.length=0');k=J('st.hist.length+key(st.cur.t)');fin=time.time()+27
+                while time.time()<fin and 'enchaine' not in pl['log']:pg.wait_for_timeout(300)
+                pg.wait_for_timeout(2600);return J('_f.length')==0 and not any(x=='next' or x.startswith('play') for x in pl['log']) and J('!err&&st.cur.via')=='sp'
+            J("idle=Date.now()");ok('enchaînement laissé à Spotify',enchaine(6));print('mix',J('st.mix'),pl['log']);ok('fondu mesuré',5<=J('mixS()')<=7);J('render()');ok('proposition retirée',pg.locator('#pane [data-a=mixdlg]').count()==0)
+            J("idle=Date.now();tab='reg';render()");ok('état dans Réglages','Actif, environ' in pg.inner_text('#pane'));cap('K-reglages')
+            J("st.mix={l:[]}");enchaine(0);print('sans',J('st.mix'));ok('fondu absent détecté',J('mixVu()&&!mixS()'));pl['mix']=0
+            # un titre Deezer ensuite : on passe la main avant que Spotify n'enchaîne seul
+            J("st.mix={l:[6]};st.opt.deezer=true;st.lock=null;CMD.ensuite({dz:3,title:'Tube Rare',artists:['Inconnu'],ms:8000});CMD.va(18000)");t0_=time.time()
+            while time.time()<t0_+14 and J("st.cur.via")!='dz':pg.wait_for_timeout(200)
+            ok('Deezer prend la main avant le fondu',J("st.cur.via")=='dz' and time.time()-t0_<7.5);print(round(time.time()-t0_,1));J("running=false")
+        J("idle=Date.now();view='admin';tab='direct'");J("retour()");J("retour()");ok('bouton retour',J("view=='guest'"));ok('aucune erreur '+str(errs),not errs);pg.close()
     VP=T;pg,errs=page();J=pg.evaluate;pg.locator('[data-a=start]').tap();pg.wait_for_timeout(300);ok('démo web',J("running&&st.cur.via===undefined"))
     r=J("""()=>{st.slots=[];const s={a:'23:00',b:'02:00',days:[4]},d=a=>new Date(a),o=[slotOn(s,d('2027-01-02T01:00')),!slotOn(s,d('2027-01-01T01:00'))];addRule('artist','ban',null,'dj tournesol');o.push(preview(60).every(i=>i.t.artists[0]!='DJ Tournesol'));st.sugs=[];for(const i of[16,17,18,19])suggest(DEMO[i],'a');st.def.n=2;st.since=0;o.push(preview(9).map(i=>i.sug?'S':'p').join('')=='ppSppSppS');return o}""");ok('programmation '+str(r),all(r));J("speed=3000;st.opt.gap=0;setPos(0)");n=J('st.recent.length');pg.wait_for_timeout(4000);ok('enchaînement',J('st.recent.length')>n+2);ok('aucune erreur '+str(errs),not errs)
     r=J('''()=>{const o={};st.rules=[];st.sugs=[];st.recent=[];st.plv={};st.lock=null;st.opt.gap=60;st.def={mode:'mix',pl:[st.playlists[0].id],n:3};st.since=0;st.over=null;

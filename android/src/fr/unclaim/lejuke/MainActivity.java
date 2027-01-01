@@ -324,6 +324,14 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Ouvre Spotify et y reste, le temps de changer un réglage. */
+        @JavascriptInterface public boolean spotifyReglages() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+            if (i == null) return false;
+            startActivity(i);
+            return true;
+        }
+
         /** Réveille l'appli Spotify, puis tente de revenir au premier plan. */
         @JavascriptInterface public boolean spotify() {
             Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");

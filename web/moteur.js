@@ -19,10 +19,10 @@ const dpl=(name,a)=>({id:uid(),name,from:'demo',shuffle:true,tracks:DEMO.filter(
 
 /* ---------- État enregistré sur la tablette ---------- */
 const KEY='lejuke1';const AMB=()=>[{id:'apero',name:'Apéro',mode:'mix',pl:[],n:3,vol:35},{id:'danse',name:'Ça danse',mode:'mix',pl:[],n:4,vol:80},{id:'fin',name:'Fin de soirée',mode:'pl',pl:[],n:3,vol:30}];
-function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],app:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
+function fresh(){if(NATIF||TELE)return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[],slots:[],def:{mode:'mix',pl:[],n:3},over:null,fallback:'',rules:[],sugs:[],pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],app:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},mix:{l:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}};const a=dpl('Soirée',['Néon Pivoine','DJ Tournesol','Clap Clap Club','Ti-Jo Baptiste','Orchestre Pamplemousse']),b=dpl('Au calme',['Salomé Tran','Hôtel Mirage','Mado Kessler','Les Vagabonds du Lac']);[a,b].forEach(mix);
  return{pin:'',clientId:'',device:'sdk',sortie:'',ici:'',iciId:'',playlists:[a,b],slots:[{id:uid(),name:'Apéro',days:[0,1,2,3,4,5,6],a:'18:00',b:'20:00',mode:'pl',pl:[b.id],n:3}],def:{mode:'mix',pl:[a.id],n:2},over:null,fallback:a.id,rules:[],
  sugs:[{id:uid(),t:DEMO[22],who:'Lina',votes:3,at:Date.now()-3e5,ok:true},{id:uid(),t:DEMO[16],who:'Marc',votes:1,at:Date.now()-2e5,ok:true}],
- pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],app:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
+ pos:{},turn:0,since:0,recent:[],cur:null,lock:null,vu:{},plv:{},file:[],rdv:[],jetons:[],app:[],hist:[],fin:0,sec:{type:'',ref:'',nom:'',f:[]},mix:{l:[]},amb:AMB(),opt:{passe:3,autoMaj:true,maxInv:5,reseau:false,qr:true,deezer:true,fondu:true,votes:true,moderate:false,noExplicit:false,maxMin:0,gap:60}}}
 let st;if(!TELE)try{st=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(st?.playlists){const f=fresh();st={...f,...st,opt:{...f.opt,...st.opt}}}else st=fresh();if(!st.v5){st.v5=1;if(st.vu)delete st.vu.admin}
 if(NATIF){const d=st.playlists.filter(p=>p.from==='demo').map(p=>p.id);if(d.length){const ok=i=>!d.includes(i);st.playlists=st.playlists.filter(p=>ok(p.id));st.def.pl=st.def.pl.filter(ok);if(!ok(st.fallback))st.fallback=st.playlists[0]?.id||'';st.slots=st.slots.filter(s=>{const n=s.pl.length;s.pl=s.pl.filter(ok);return s.mode==='sug'||s.pl.length||!n});if(!st.def.pl.length&&st.playlists[0])st.def.pl=[st.playlists[0].id]}const f=t=>t?.uri?.startsWith('demo:');st.sugs=st.sugs.filter(s=>!f(s.t));st.recent=st.recent.filter(x=>!f(x.t));if(f(st.cur?.t))st.cur=null;if(f(st.lock?.t))st.lock=null}
@@ -81,9 +81,9 @@ function fige(n){if(!st.file.length||!st.avant)st.avant={pos:{...st.pos},turn:st
 const libres=()=>preview(40).filter(i=>!i.verrou&&!i.rdv);
 /* Coupe l'aperçu à l'heure d'un morceau programmé « pile ». */
 const coupe=(c,de,fin)=>{const x=c.rdv.filter(r=>r.exact&&r.at>de&&r.at<fin).sort((a,b)=>a.at-b.at)[0];return x?x.at:fin};
-function preview(n){const c={file:[...st.file],rdv:[...st.rdv],sugs:[...st.sugs],pos:{...st.pos},plv:{...st.plv},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()):0);
- at=coupe(c,Date.now(),at);if(st.lock){out.push({...st.lock,at,verrou:1});at=coupe(c,at,at+st.lock.t.ms)}
- while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at=coupe(c,at,at+(it.t.ms||2e5))}return out}
+function preview(n){const c={file:[...st.file],rdv:[...st.rdv],sugs:[...st.sugs],pos:{...st.pos},plv:{...st.plv},turn:st.turn,since:st.since,recent:[...st.recent]},out=[];const X=mixS()*1e3;let at=Date.now()+(st.cur?Math.max(0,st.cur.t.ms-progress()-X):0);
+ at=coupe(c,Date.now(),at);if(st.lock){out.push({...st.lock,at,verrou:1});at=coupe(c,at,at+st.lock.t.ms-X)}
+ while(out.length<n){const it=take(c,at);if(!it)break;out.push({...it,at});at=coupe(c,at,at+Math.max(1e3,(it.t.ms||2e5)-X))}return out}
 function suggest(t,who,qui='ici'){if(banned(t))return"Ce morceau n'est pas disponible ici.";if(running&&st.cur&&meme(st.cur.t,t))return'Il passe en ce moment !';if(st.lock&&meme(st.lock.t,t))return'Il passe juste après !';
  const s=st.sugs.find(s=>meme(s.t,t));if(s)return st.opt.votes?vote(s,qui):'Déjà dans la file !';if(st.file.some(f=>meme(f.t,t))||st.rdv.some(r=>meme(r.t,t)))return'Déjà dans la file !';if(qui!=='ici'&&st.sugs.filter(s=>s.qui===qui).length>=st.opt.maxInv)return`Tu as déjà ${s_(st.opt.maxInv,'chanson')} en attente. Laisse-${st.opt.maxInv>1?'les':'la'} passer d’abord.`;
  const r=st.recent.find(r=>r.t&&meme(r.t,t)&&r.at>Date.now()-st.opt.gap*6e4);if(r)return'Déjà passé à '+hm(r.at)+'. Réessaie plus tard.';
@@ -192,7 +192,13 @@ function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};
 /* Cherche à l'avance les prochains morceaux sur Spotify, pour qu'ils s'enchaînent sans attente. */
 let prepT;async function prepare(){if(!tok)return;const c=st.cur;for(const i of preview(5)){if(st.cur!==c)return;if(i.t.uri||i.t.dead)continue;try{await resolve(i.t)}catch(e){if(!e.nomatch)return}save();draw()}}
 async function pick(f){for(let i=0;i<12;i++){if(f&&i)throw Error('Ce morceau n’est pas disponible.');const it=f||st.lock||take(st,Date.now());if(!f)st.lock=null;if(!it)return null;if(isDemo(it.t)===reel()){it.t.dead=reel()?1:0;if(reel()||!isDemo(it.t))continue}if(banned(it.t))continue;try{if(reel())it.via=await resolve(it.t)}catch(e){if(e.nomatch)continue;if(!f)st.lock=it;throw e}if(banned(it.t))continue;return it}return null}
-/* Fondu du volume de la tablette : évite les coupures nettes. Le mélange de deux titres, lui, se règle dans Spotify. */
+/* Fondu enchaîné : Spotify superpose lui-même la fin et le début, si l'option est active dans son appli. Aucune commande ne permet de la lire ou de la changer :
+   on la mesure, en comparant le début réel d'un morceau à la fin prévue du précédent. st.mix.l garde les trois dernières mesures, en secondes. */
+const mixS=()=>{const l=[...(st.mix?.l||[])].sort((a,b)=>a-b),m=l[l.length>>1]||0;return m>=1.5?m:0},mixVu=()=>!!st.mix?.l?.length;
+function noteMix(debut){if(paused||Date.now()<grace)return;const s=(posAt-pos+st.cur.t.ms-debut)/1e3;if(s>-4&&s<14)st.mix={...st.mix,l:[...(st.mix?.l||[]),Math.max(0,Math.round(s*2)/2)].slice(-3)}}
+/* Avant un morceau Deezer, on passe la main avant que Spotify n'enchaîne sur autre chose. */
+const finSp=()=>Math.max(finTot(),mixS()?mixS()*1e3+2500:0);
+/* Fondu du volume de la tablette : évite les coupures nettes quand on passe un morceau ou qu'on change d'appli. */
 let bas=false;const siestes=new Set,dors=ms=>new Promise(r=>{const x={t:Date.now()+ms,r};siestes.add(x);setTimeout(()=>{if(siestes.delete(x))r()},ms)}),fondable=()=>!!(NATIF?.fondu&&st.opt.fondu&&st.device==='sdk');
 async function baisse(ms=1200){if(bas||!fondable()||!running||paused||!st.cur||st.cur.t.ms-progress()<500)return;bas=true;NATIF.fondu(false,ms);await dors(ms+80)}
 function remonte(ms=1500){if(!bas)return;bas=false;NATIF.fondu(true,ms)}
@@ -219,9 +225,9 @@ let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deez
 let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polling=true;lastPoll=Date.now();try{const p=await api('GET','/me/player');if(busy)return;if(st.device!=='sdk'&&p?.device)extVol=p.device.supports_volume===false?null:p.device.volume_percent??null;
   if(!p||!p.item){if(Date.now()>grace&&!paused)await advance();return}
   const back=st.lock?.queued&&st.cur&&same(p.item,st.lock.t)&&(!same(p.item,st.cur.t)||p.progress_ms<pos-1e4);
-  if(back){const l=st.lock;setCur(l);setPos(p.progress_ms);if(banned(l.t))await advance();return}
+  if(back){const l=st.lock;noteMix(Date.now()-p.progress_ms);setCur(l);setPos(p.progress_ms);if(banned(l.t))await advance();return}
   if(st.cur&&same(p.item,st.cur.t)){err='';if(!p.is_playing){if(Date.now()>grace){if(!paused&&(p.progress_ms===0||p.progress_ms>st.cur.t.ms-3e3))return await advance();paused=true}}else if(Date.now()>grace-4e3)paused=false;
-    setPos(p.progress_ms);if(p.is_playing&&!st.lock?.queued&&st.cur.t.ms-p.progress_ms<2e4){busy=true;try{const it=await pick();if(it){st.lock=it;if(it.via==='sp')await api('POST','/me/player/queue'+await dev()+'&uri='+encodeURIComponent(it.t.uri));it.queued=it.via==='sp';save()}}finally{busy=false}}}
+    setPos(p.progress_ms);if(p.is_playing&&!st.lock?.queued&&st.cur.t.ms-p.progress_ms<Math.min(3e4,1e4+st.cur.t.ms/3)){busy=true;try{const it=await pick();if(it){st.lock=it;if(it.via==='sp')await api('POST','/me/player/queue'+await dev()+'&uri='+encodeURIComponent(it.t.uri));it.queued=it.via==='sp';save()}}finally{busy=false}}}
   else if(Date.now()>grace&&!paused){if(st.lock)st.lock.queued=false;await advance()}
  }catch(e){if(!e.soft)err=e.message}finally{polling=false;draw()}}
 let lock;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
@@ -231,7 +237,7 @@ let bouT=0;window.battement=()=>{const n=Date.now();for(const x of siestes)if(x.
 function boucle(){bouT=Date.now();if(TELE)return tick();veille();if(sec.on){secBoucle();return tick()}secVeille();if(st.fin&&st.fin<=Date.now()){st.fin=0;save();if(running&&!paused)toggle()}
  if(running&&!busy&&!paused){const x=st.rdv.find(r=>r.exact&&r.at<=Date.now()+(fondable()?1300:200)&&r.at>Date.now()-6e5);if(x&&!banned(x.t)){st.rdv=st.rdv.filter(r=>r!==x);advance({t:x.t,who:'',src:'Programmé'})}}
  if(st.rdv.some(r=>r.at<Date.now()-108e5)){st.rdv=st.rdv.filter(r=>r.at>=Date.now()-108e5);save()}
- if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finTot())advance();else if(Date.now()-lastPoll>(left<4e3||left>25e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
+ if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finSp())advance();else if(Date.now()-lastPoll>(left<1e3||left>35e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
  if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()}
 setInterval(()=>{if(Date.now()-bouT>850)boucle()},1000);
 

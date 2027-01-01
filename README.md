@@ -25,6 +25,10 @@ Le lecteur est en bas : précédent, lecture, suivant, position, volume et sorti
 - Une notification garde la lecture active quand on quitte l'écran, avec précédent, pause et suivant. Dans Réglages, « Ne jamais couper », autorise l'appli à rester active.
 - Si Internet coupe, une musique de secours prend le relais à la fin du morceau : des fichiers de la tablette (le plus sûr), ou une playlist téléchargée dans Spotify (à essayer avant). Spotify reprend seul au retour de la connexion.
 
+## Le fondu enchaîné
+
+C'est Spotify qui superpose la fin d'un morceau et le début du suivant. Aucune commande ne permet de l'activer à distance : sur la tablette, dans Spotify, touche ta photo de profil, « Paramètres et confidentialité », « Lecture », puis règle « Fondu enchaîné ». Le Juke envoie le morceau suivant à l'avance, mesure l'enchaînement et affiche dans Réglages s'il est actif. Spotify ne mélange pas quand on passe un morceau à la main, et le passage de Spotify à Deezer se fait par une baisse du son.
+
 ## Plusieurs appareils
 
 Le PC met la soirée en place et associe les appareils, par code ou par QR code. Chacun n'a qu'un rôle :

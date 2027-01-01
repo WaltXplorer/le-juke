@@ -75,6 +75,7 @@ const CMD={...INVITE,
  slot(d){const h=x=>/^\d\d:\d\d$/.test(x);if(!h(d.a)||!h(d.b))throw Error('Indique les deux heures.');const s={id:d.id||uid(),name:texte(d.name,30)||'Créneau',days:[...new Set(d.days)].filter(i=>i>=0&&i<7).sort(),a:d.a,b:d.b,...propreProg(d)},i=st.slots.findIndex(x=>x.id===d.id);i<0?st.slots.push(s):st.slots[i]=s},
  slotDel(id){st.slots=st.slots.filter(s=>s.id!==id)},
  secours(id){if(LISTE(id))st.fallback=id},
+ mixOuvre(){if(!(NATIF?.spotifyReglages||NATIF?.spotify)?.call(NATIF))throw Error('L’appli Spotify n’est pas installée sur la tablette.')},mixFait(){st.mix={l:[],vu:1}},mixTard(){st.mix={...st.mix,non:1}},
  opt(k,v){if(['moderate','votes','noExplicit','fondu','deezer','qr','autoMaj'].includes(k))st.opt[k]=!!v;else if(k==='maxMin'||k==='gap'||k==='maxInv'||k==='passe')st.opt[k]=Math.max(0,Math.min(600,+v||0));memo.clear();if(k==='moderate'&&!v)st.sugs.forEach(s=>s.ok=true)},
  async chercherPl(v){v=texte(v,600);const l=await lisLien(v);if(l?.type==='playlist'){return{lance:CMD.plAjoute(l)}}return{l:l?await profilDz(l.id):await cherchePl(v)}},
  async mesPl(){return{l:[{from:'spotify',id:'likes',name:'Titres likés',n:null,who:'tes favoris'},...(await api('GET','/me/playlists?limit=50')).items.filter(Boolean).map(spP)]}},
@@ -95,7 +96,7 @@ const CMD={...INVITE,
 const propreProg=d=>({mode:['mix','sug','pl'].includes(d.mode)?d.mode:'mix',pl:(d.pl||[]).filter(LISTE),n:Math.max(1,Math.min(15,+d.n||3))});
 
 /* ---------- La tablette répond aux autres appareils ---------- */
-const DIRECT=['sugs','file','rdv','playlists','slots','def','over','fallback','rules','opt','pos','turn','since','recent','cur','lock','plv','avant','hist','fin','amb'];
+const DIRECT=['sugs','file','rdv','playlists','slots','def','over','fallback','rules','opt','pos','turn','since','recent','cur','lock','plv','avant','hist','fin','amb','mix'];
 const parts={};let vers=Date.now();
 function morceaux(vues){if(sale){sale=false;for(const k of DIRECT){const j=JSON.stringify(st[k]??null);if(parts[k]?.j!==j)parts[k]={j,v:++vers}}}
  const s={};for(const k of DIRECT)if(!(vues>=parts[k].v))s[k]=JSON.parse(parts[k].j);return{v:vers,s}}
