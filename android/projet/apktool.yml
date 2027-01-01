@@ -10,8 +10,8 @@ sdkInfo:
 packageInfo:
   forcedPackageId: 127
 versionInfo:
-  versionCode: 13
-  versionName: 6.0
+  versionCode: 14
+  versionName: 6.1
 doNotCompress:
 - resources.arsc
 - arsc
