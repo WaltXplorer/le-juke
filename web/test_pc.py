@@ -81,7 +81,18 @@ src+='''
             touche('a5');sd('photo '+D+'/sd4') if D else 0;touche('a1');tab.wait_for_timeout(900);ok('couper le son',tab.evaluate('_vol===0&&!paused'));touche('a1');tab.wait_for_timeout(900);ok('remettre le son',tab.evaluate('_vol>10'))
             g.evaluate("faire('amb',{id:st.amb[1].id,name:'Ça danse',mode:'mix',pl:[st.playlists[0].id],n:2,vol:70})");tab.wait_for_timeout(1500);touche('a5');touche('a5');touche('a3');sd('photo '+D+'/sd5') if D else 0;touche('a1');tab.wait_for_timeout(1800);ok('ambiance au Stream Deck',tab.evaluate("st.over?.name==='Ça danse'"));sd('photo '+D+'/sd6') if D else 0
             sd('plus ambiance',300);r=sd('choix ambiance',300);r=sd('choix ambiance',100);ok('liste des ambiances dans le réglage',any('Ça danse' in x for x in r['vus']));print('deck',r)
-            touche('a5');touche('a4');sd('photo '+D+'/sd7') if D else 0
+            touche('a5');touche('a4');sd('photo '+D+'/sd7') if D else 0;touche('a5');touche('a5')
+            # une touche, un morceau
+            import urllib.parse as U
+            sd('choix morceau tube',100)
+            r=[];F=time.time()+12
+            while time.time()<F and not any('"q":"tube"' in x for x in r):r+=sd('rien',300)['vus']
+            x=next(x for x in r if '"q":"tube"' in x);l=json.loads(x[x.index('{'):])['l'];print('cherche',l);ok('recherche depuis le réglage',l and l[0]['title'])
+            m=dict(l[0],img='http://127.0.0.1:8772/icone.png');sd('plus morceau '+U.quote(json.dumps({'morceau':m})),900);sd('photo '+D+'/sm1') if D else 0
+            sd('bas morceau',80);sd('haut morceau',200);sd('photo '+D+'/sm2') if D else 0;ok('une touche lance le morceau',att(lambda:tab.evaluate("t=>st.cur?.t.title===t&&running&&!paused&&!err",m['title'])));tab.wait_for_timeout(1800);sd('photo '+D+'/sm3') if D else 0
+            o=tab.evaluate("(()=>{const t=st.playlists[0].tracks[2];return{title:t.title,artists:t.artists,ms:t.ms,uri:t.uri,dz:t.dz}})()");c0=m['title'];sd('ote morceau');sd('plus morceau '+U.quote(json.dumps({'morceau':o})),500);sd('bas morceau',800);sd('photo '+D+'/sm4') if D else 0;sd('haut morceau',200);r0=sd('rien',2500);print('vus',r0);r=att(lambda:tab.evaluate("t=>[st.lock,st.file[0]].some(x=>x?.t.title===t)",o['title']));print('apres',o['title'],tab.evaluate("[st.cur?.t.title,st.lock&&[st.lock.t.title,!!st.lock.queued],st.file.map(f=>f.t.title),err,progress()]"));ok('appui long : juste après, sans couper',r and tab.evaluate("t=>st.cur.t.title===t",c0))
+            # une case prise par une autre action : les listes se resserrent
+            sd('ote a2',300);touche('a5');touche('a3');sd('photo '+D+'/sm5') if D else 0
         # soirées
         g.evaluate("faire('amb',{id:st.amb[0].id,name:'Apéro',mode:'mix',pl:[st.playlists[0].id],n:2,vol:30})");g.evaluate("A.tab({t:'soirs'});render()");g.locator('[data-a=pcgarde]').click();g.fill('#sgn','Anniversaire');g.locator('[data-a=pcgardeok]').click();g.wait_for_timeout(1200);ok('soirée enregistrée',g.locator('[data-a=pcrelance]').count()==1);photo(g,'pc-10-soirees')
         tab.evaluate("for(const p of [...st.playlists])CMD.plSup(p.id);st.amb=[];st.rules=[];save()");g.locator('[data-a=pcrelance]').click();g.locator('[data-a=choix]').click();ok('soirée relancée',att(lambda:tab.evaluate("st.playlists[0]?.tracks.length===3&&st.amb[0]?.name==='Apéro'&&st.amb[0].pl[0]===st.playlists[0].id&&st.def.pl[0]===st.playlists[0].id"),60));ok('le code n’a pas bougé',tab.evaluate("st.pin==='4321'&&st.app.length===3"))

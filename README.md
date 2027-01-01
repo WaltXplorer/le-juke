@@ -46,6 +46,8 @@ Le Wi-Fi doit laisser les appareils se voir : les réseaux « invité » le bloq
 
 Accueil : suggestion, lecture, suivant, volume moins, volume plus, « Plus ». Sur la suggestion, un appui accepte et un appui long refuse. « Plus » mène à précédent, couper le son, annuler, ambiances et playlists. Chaque touche existe aussi seule, pour composer ta propre page.
 
+L'action « Un morceau » lance une chanson choisie d'avance : un appui la joue tout de suite, un appui long la fait passer juste après.
+
 ## Revenir à une version précédente
 
 [Le-Juke-6.1.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-6.1.apk) ou [Le-Juke-3.3.apk](https://github.com/WaltXplorer/le-juke/raw/main/versions/Le-Juke-3.3.apk). Android oblige à désinstaller la version récente avant, ce qui efface les réglages.

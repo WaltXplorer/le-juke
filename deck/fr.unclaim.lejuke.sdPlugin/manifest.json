@@ -2,7 +2,7 @@
  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
  "UUID": "fr.unclaim.lejuke",
  "Name": "Le Juke",
- "Version": "1.0.0.0",
+ "Version": "1.1.0.0",
  "Author": "waltxplorer",
  "Description": "Valide les suggestions de tes invités et pilote la musique du Juke.",
  "Category": "Le Juke",
@@ -195,6 +195,24 @@
     }
    ],
    "PropertyInspectorPath": "ui/choix.html"
+  },
+  {
+   "UUID": "fr.unclaim.lejuke.morceau",
+   "Name": "Un morceau",
+   "Tooltip": "Appui : lance la chanson choisie. Appui long : elle passe juste après.",
+   "Icon": "img/morceau",
+   "Controllers": [
+    "Keypad"
+   ],
+   "UserTitleEnabled": false,
+   "SupportedInMultiActions": false,
+   "States": [
+    {
+     "Image": "img/morceau-touche",
+     "ShowTitle": false
+    }
+   ],
+   "PropertyInspectorPath": "ui/morceau.html"
   },
   {
    "UUID": "fr.unclaim.lejuke.annuler",
