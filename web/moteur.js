@@ -112,8 +112,14 @@ async function callback(){const u=new URLSearchParams(location.search);if(!u.get
 const isDemo=t=>t?.uri?.startsWith('demo:');
 let refreshing;async function bearer(){if(!tok)throw Error('Spotify n’est pas connecté.');if(tok.x<Date.now()){refreshing??=tokenReq({grant_type:'refresh_token',refresh_token:tok.r}).finally(()=>refreshing=null);await refreshing}return tok.a}
 /* Heure depuis laquelle Spotify est injoignable, ou 0. */
-let coupure=0;let waitUntil=0;async function api(m,path,body,again){if(Date.now()<waitUntil)throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1});let r;try{r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+await bearer(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)})}catch(e){if(!(e instanceof TypeError))throw e;coupure||=Date.now();throw Object.assign(Error('Internet est coupé.'),{soft:1,reseau:1})}coupure=0;
- if(r.status===401&&!again){tok.x=0;return api(m,path,body,1)}if(r.status===429){waitUntil=Date.now()+(+r.headers.get('Retry-After')||5)*1e3;throw Object.assign(Error('Spotify demande une petite pause.'),{soft:1})}
+/* Spotify compte les demandes. Quand il dit d'attendre, on n'envoie plus rien avant l'heure donnée, même après un redémarrage. */
+let coupure=0;let waitUntil=0;try{const x=JSON.parse(localStorage.getItem('lejuke_attente'));if(x?.id===st.clientId)waitUntil=Math.min(+x.t||0,Date.now()+1728e5)}catch{}
+const bloc=()=>TELE?(H.bloc||0):waitUntil>Date.now()?waitUntil:0;
+const quandBloc=t=>{const d=new Date(t+59e3),j=new Date;return(d.toDateString()===j.toDateString()?'':'demain ')+'à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+const pauseSp=()=>{const t=bloc();return Object.assign(Error(t-Date.now()<9e4?'Spotify demande une petite pause. Ça repart tout seul.':'Trop de demandes envoyées à Spotify. Reprise '+quandBloc(t)+'.'),{soft:1,bloc:1})};
+function attendSp(s){waitUntil=Date.now()+Math.max(1,s)*1e3;try{localStorage.setItem('lejuke_attente',JSON.stringify({t:waitUntil,id:st.clientId}))}catch{}}
+async function api(m,path,body,again){if(Date.now()<waitUntil)throw pauseSp();let r;try{r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+await bearer(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)})}catch(e){if(!(e instanceof TypeError))throw e;coupure||=Date.now();throw Object.assign(Error('Internet est coupé.'),{soft:1,reseau:1})}coupure=0;
+ if(r.status===401&&!again){tok.x=0;return api(m,path,body,1)}if(r.status===429){attendSp(+r.headers.get('Retry-After')||30);throw pauseSp()}
  const x=await r.text();let j=null;try{j=x&&JSON.parse(x)}catch{}
  if(!r.ok)throw Object.assign(Error((r.status===404&&(appId=null),r.status===404)?'Appareil ou contenu introuvable sur Spotify.':r.status===403?'Spotify refuse : il faut un compte Premium, autorisé dans ton appli Spotify.':'Erreur Spotify '+r.status+(j?.error?.message?' : '+j.error.message:'')),{status:r.status,soft:r.status>=500});return j}
 const spT=t=>({uri:t.uri,isrc:t.external_ids?.isrc,title:t.name,artists:t.artists.map(a=>a.name),album:t.album?.name,img:(t.album?.images||[]).at(-2)?.url||t.album?.images?.[0]?.url,ms:t.duration_ms,explicit:t.explicit});
@@ -123,22 +129,26 @@ const deezerOK=()=>!!(NATIF&&st.opt.deezer&&st.device==='sdk'&&!kiosk&&dzLa()),r
 const dzT=t=>({dz:t.id,isrc:t.isrc,title:t.title,artists:[t.artist.name],album:t.album?.title,img:t.album?.cover_medium,ms:t.duration*1e3,explicit:!!t.explicit_lyrics});
 const nus=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),FAUX=/karaoke|tribute|made famous|in the style of|originally performed|8d audio|sped up|slowed|nightcore|lullaby|ringtone|instrumental version|cover version/;
 const memo=new Map;
+/* Morceaux déjà retrouvés sur Spotify : gardés d'une soirée à l'autre, pour ne pas les redemander. */
+let uris=new Map;try{uris=new Map(JSON.parse(localStorage.getItem('lejuke_uris'))||[])}catch{}
+let urT;function retiensUri(t){const k=key(t);uris.delete(k);uris.set(k,[t.uri,t.ms,t.img||'']);while(uris.size>1500)uris.delete(uris.keys().next().value);clearTimeout(urT);urT=setTimeout(()=>{try{localStorage.setItem('lejuke_uris',JSON.stringify([...uris]))}catch{uris.clear()}},2e3)}
 async function spSearch(q,n=10,o=0){const j=await api('GET','/search?'+new URLSearchParams({q,type:'track',limit:n,offset:o}));return j.tracks.items.filter(Boolean).map(spT)}
 /* Interroge les deux catalogues, fusionne les doublons (code ISRC, sinon titre + artiste) et classe. */
-async function search(q){if(TELE)return envoie('cherche',[q]);if(reel()||NATIF){const m=memo.get(q);if(m)return m;
-  const R=await Promise.allSettled([tok?spSearch(q):[],tok?spSearch(q,10,10):[],jsonp('https://api.deezer.com/search?limit=40&q='+encodeURIComponent(q)).then(j=>j.data.filter(t=>t.readable!==false).map(dzT))]);
-  if(R[0].status==='rejected'&&R[2].status==='rejected')throw R[0].reason;const L=R.map(r=>r.value||[]),out=[],nq=norm(q),mots=nq.split(' '),faux=FAUX.test(nus(q));
+async function search(q){if(TELE)return envoie('cherche',[q]);if(reel()||NATIF){const mq=norm(q),m=memo.get(mq);if(m)return m;
+  const R=await Promise.allSettled([tok?spSearch(q):[],jsonp('https://api.deezer.com/search?limit=40&q='+encodeURIComponent(q)).then(j=>j.data.filter(t=>t.readable!==false).map(dzT))]);
+  if(R.every(r=>r.status==='rejected'))throw R[0].reason;const L=R.map(r=>r.value||[]),out=[],nq=norm(q),mots=nq.split(' '),faux=FAUX.test(nus(q));
   const add=(t,rang)=>{const e=out.find(e=>meme(e.t,t));if(!e)return out.push({t,s:1/(6+rang)});e.s+=1/(6+rang);const mieux=(t.uri&&!e.t.uri)||(st.opt.noExplicit&&e.t.explicit&&!t.explicit&&(t.uri||!e.t.uri));if(mieux)e.t={...t,dz:t.dz||e.t.dz,isrc:t.isrc||e.t.isrc};else if(t.dz&&!e.t.dz)e.t.dz=t.dz};
-  L[0].forEach(add);L[1].forEach((t,i)=>add(t,i+10));L[2].forEach(add);
+  L[0].forEach(add);L[1].forEach(add);
   for(const e of out){const ti=norm(e.t.title),ar=norm(e.t.artists.join(' ')),tout=' '+ti+' '+ar+' ';if(mots.every(m=>tout.includes(' '+m)))e.s+=.15;if(ti===nq||ar===nq||ti+' '+ar===nq||ar+' '+ti===nq)e.s+=.12;if(!faux&&FAUX.test(nus(e.t.title+' '+e.t.artists+' '+(e.t.album||''))))e.s-=1}
-  const f=out.sort((a,b)=>b.s-a.s).map(e=>e.t).slice(0,25);if(R.every(r=>r.status==='fulfilled')){if(memo.size>60)memo.clear();memo.set(q,f)}return f}
+  const f=out.sort((a,b)=>b.s-a.s).map(e=>e.t).slice(0,25);if(R.every(r=>r.status==='fulfilled')){if(memo.size>300)memo.delete(memo.keys().next().value);memo.set(mq,f)}return f}
  {const n=norm(q);return DEMO.filter(t=>norm(t.title+' '+t.artists).includes(n))}}
 /* Spotify d'abord, car il enchaîne sans quitter l'appli. Deezer seulement si le morceau n'existe que là. */
 const proche=(x,t)=>{const a=norm(x.title),b=norm(t.title),ar=t.artists.map(norm);return(a===b||a.startsWith(b+' ')||b.startsWith(a+' '))&&x.artists.some(n=>ar.includes(norm(n)))&&!(FAUX.test(nus(x.title))&&!FAUX.test(nus(t.title)))};
-async function resolve(t){if(t.uri&&!isDemo(t))return'sp';
+async function resolve(t){const parDz=()=>t.dz&&deezerOK()&&!(t.noDz>Date.now()-864e5);if(!t.uri&&tok){const u=uris.get(key(t));if(u){t.uri=u[0];t.ms=u[1]||t.ms;t.img||=u[2];delete t.dead}}
+ if(tok&&bloc()&&parDz())return'dz';if(t.uri&&!isDemo(t))return'sp';
  if(tok&&!(t.noSp>Date.now()-6048e5)){let r=t.isrc?await spSearch('isrc:'+t.isrc):[];if(!r.length)r=(await spSearch(t.title.replace(/[(\[].*/,'')+' '+t.artists[0])).filter(x=>proche(x,t)).sort((a,b)=>Math.abs(a.ms-t.ms)-Math.abs(b.ms-t.ms));
-  if(r.length){const f=r[0];t.uri=f.uri;t.ms=f.ms;t.img=f.img||t.img;t.explicit=f.explicit||t.explicit;t.artists=[...new Set([...t.artists,...f.artists])];delete t.dead;return'sp'}t.noSp=Date.now()}
- if(t.dz&&deezerOK()&&!(t.noDz>Date.now()-864e5))return'dz';if(!t.dz)t.dead=1;throw Object.assign(Error('introuvable'),{nomatch:1})}
+  if(r.length){const f=r[0];t.uri=f.uri;t.ms=f.ms;t.img=f.img||t.img;t.explicit=f.explicit||t.explicit;t.artists=[...new Set([...t.artists,...f.artists])];delete t.dead;retiensUri(t);return'sp'}t.noSp=Date.now()}
+ if(parDz())return'dz';if(!t.dz)t.dead=1;throw Object.assign(Error('introuvable'),{nomatch:1})}
 let sdk,sdkId,sdkErr='';function loadSdk(){if(NATIF||!tok||sdk||$('#sdkjs'))return;window.onSpotifyWebPlaybackSDKReady=()=>{sdk=new Spotify.Player({name:'Le Juke (cette tablette)',getOAuthToken:cb=>bearer().then(cb,()=>{}),volume:1});
   sdk.addListener('ready',e=>{sdkId=e.device_id;sdkErr='';draw()});sdk.addListener('not_ready',()=>{sdkId=null});
   for(const[k,m]of[['initialization_error','Ce navigateur ne peut pas jouer Spotify. Choisis un autre appareil dans Réglages.'],['authentication_error','Reconnecte Spotify dans Réglages.'],['account_error','Il faut un compte Spotify Premium.']])sdk.addListener(k,()=>{sdkErr=m;draw()});sdk.connect()};
@@ -190,7 +200,7 @@ const progress=()=>st.cur?Math.min(st.cur.t.ms,pos+(running&&!paused?(Date.now()
 const setPos=p=>{pos=p;posAt=Date.now()};
 function setCur(it){st.cur={t:it.t,who:it.who,src:it.src,sug:it.sug,via:it.via};st.lock=null;setPos(0);paused=false;grace=Date.now()+7e3;err='';st.hist=[{t:it.t,who:it.who||'',src:it.src||'',at:Date.now()},...st.hist.filter((h,i)=>i||key(h.t)!==key(it.t))].slice(0,100);save();draw();clearTimeout(prepT);prepT=setTimeout(prepare,4e3)}
 /* Cherche à l'avance les prochains morceaux sur Spotify, pour qu'ils s'enchaînent sans attente. */
-let prepT;async function prepare(){if(!tok)return;const c=st.cur;for(const i of preview(5)){if(st.cur!==c)return;if(i.t.uri||i.t.dead)continue;try{await resolve(i.t)}catch(e){if(!e.nomatch)return}save();draw()}}
+let prepT;async function prepare(){if(!tok)return;const c=st.cur;for(const i of preview(5)){if(st.cur!==c)return;if(i.t.uri||i.t.dead)continue;try{await resolve(i.t)}catch(e){if(!e.nomatch)return}save();draw();await dors(1500)}}
 async function pick(f){for(let i=0;i<12;i++){if(f&&i)throw Error('Ce morceau n’est pas disponible.');const it=f||st.lock||take(st,Date.now());if(!f)st.lock=null;if(!it)return null;if(isDemo(it.t)===reel()){it.t.dead=reel()?1:0;if(reel()||!isDemo(it.t))continue}if(banned(it.t))continue;try{if(reel())it.via=await resolve(it.t)}catch(e){if(e.nomatch)continue;if(!f)st.lock=it;throw e}if(banned(it.t))continue;return it}return null}
 /* Fondu enchaîné : Spotify superpose lui-même la fin et le début, si l'option est active dans son appli. Aucune commande ne permet de la lire ou de la changer :
    on la mesure, en comparant le début réel d'un morceau à la fin prévue du précédent. st.mix.l garde les trois dernières mesures, en secondes. */
@@ -222,12 +232,19 @@ let dz={};async function suitDz(){const t=st.cur.t,e=JSON.parse(NATIF.etat('deez
  if(dz.vu)return await advance();
  if(age>6e3&&!dz.essai){dz.essai=1;NATIF.media('deezer.android.app',bon?'play':'cherche',t.title+' '+t.artists[0]);return}
  if(age>18e3){t.noDz=Date.now();toast("Deezer n'a pas lancé « "+t.title+" ». On passe au suivant.");await advance()}else setPos(0)}
+/* Quand interroger Spotify ? L'état de son appli se lit sur la tablette, sans rien demander à Internet : tant qu'il colle, on ne demande presque rien.
+   Sans cet accès, une fois toutes les 20 s, et de plus près quand un morceau va finir. */
+const seuilSp=()=>Math.min(3e4,1e4+st.cur.t.ms/3);let vuT={},ecarts=0;
+function localSp(){if(st.device!=='sdk'||!NATIF?.etat)return null;const e=lit(NATIF.etat(SP));return e.acces&&e.titre?e:null}
+const colle=e=>e.titre===(vuT.k===key(st.cur.t)?vuT.t:st.cur.t.title)&&!!e.joue===!paused&&(paused||Math.abs(e.pos-progress())<5e3);
+function doitVoir(left,dep,e){const ok=e&&colle(e);if(ok)ecarts=0;if(!paused&&!st.lock?.queued&&left<seuilSp())return dep>4e3;if(ok)return dep>12e4;if(e&&ecarts<2)return dep>3e3;
+ if(paused)return dep>3e4;return dep>(left<(mixVu()?mixS()*1e3+1500:13e3)?3e3:2e4)}
 let polling=false,lastPoll=0;async function poll(){if(polling||busy)return;polling=true;lastPoll=Date.now();try{const p=await api('GET','/me/player');if(busy)return;if(st.device!=='sdk'&&p?.device)extVol=p.device.supports_volume===false?null:p.device.volume_percent??null;
   if(!p||!p.item){if(Date.now()>grace&&!paused)await advance();return}
   const back=st.lock?.queued&&st.cur&&same(p.item,st.lock.t)&&(!same(p.item,st.cur.t)||p.progress_ms<pos-1e4);
   if(back){const l=st.lock;noteMix(Date.now()-p.progress_ms);setCur(l);setPos(p.progress_ms);if(banned(l.t))await advance();return}
-  if(st.cur&&same(p.item,st.cur.t)){err='';if(!p.is_playing){if(Date.now()>grace){if(!paused&&(p.progress_ms===0||p.progress_ms>st.cur.t.ms-3e3))return await advance();paused=true}}else if(Date.now()>grace-4e3)paused=false;
-    setPos(p.progress_ms);if(p.is_playing&&!st.lock?.queued&&st.cur.t.ms-p.progress_ms<Math.min(3e4,1e4+st.cur.t.ms/3)){busy=true;try{const it=await pick();if(it){st.lock=it;if(it.via==='sp')await api('POST','/me/player/queue'+await dev()+'&uri='+encodeURIComponent(it.t.uri));it.queued=it.via==='sp';save()}}finally{busy=false}}}
+  if(st.cur&&same(p.item,st.cur.t)){err='';const l=localSp();if(l){if(colle(l))ecarts=0;else ecarts=Math.min(4,ecarts+1);vuT={k:key(st.cur.t),t:l.titre}}if(!p.is_playing){if(Date.now()>grace){if(!paused&&(p.progress_ms===0||p.progress_ms>st.cur.t.ms-3e3))return await advance();paused=true}}else if(Date.now()>grace-4e3)paused=false;
+    setPos(p.progress_ms);if(p.is_playing&&!st.lock?.queued&&st.cur.t.ms-p.progress_ms<seuilSp()){busy=true;try{const it=await pick();if(it){st.lock=it;if(it.via==='sp')await api('POST','/me/player/queue'+await dev()+'&uri='+encodeURIComponent(it.t.uri));it.queued=it.via==='sp';save()}}finally{busy=false}}}
   else if(Date.now()>grace&&!paused){if(st.lock)st.lock.queued=false;await advance()}
  }catch(e){if(!e.soft)err=e.message}finally{polling=false;draw()}}
 let lock;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
@@ -237,7 +254,7 @@ let bouT=0;window.battement=()=>{const n=Date.now();for(const x of siestes)if(x.
 function boucle(){bouT=Date.now();if(TELE)return tick();veille();if(sec.on){secBoucle();return tick()}secVeille();if(st.fin&&st.fin<=Date.now()){st.fin=0;save();if(running&&!paused)toggle()}
  if(running&&!busy&&!paused){const x=st.rdv.find(r=>r.exact&&r.at<=Date.now()+(fondable()?1300:200)&&r.at>Date.now()-6e5);if(x&&!banned(x.t)){st.rdv=st.rdv.filter(r=>r!==x);advance({t:x.t,who:'',src:'Programmé'})}}
  if(st.rdv.some(r=>r.at<Date.now()-108e5)){st.rdv=st.rdv.filter(r=>r.at>=Date.now()-108e5);save()}
- if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finSp())advance();else if(Date.now()-lastPoll>(left<1e3||left>35e3?4e3:2e3))poll()}else if(!paused&&left<=0)advance()}
+ if(running&&!busy){const c=st.cur,left=c?c.t.ms-progress():0;if(!c){if(Date.now()>grace)advance()}else if(c.via==='dz')suitDz();else if(c.via==='sp'){if(!paused&&st.lock&&!st.lock.queued&&left<finSp())advance();else if(Date.now()>grace-3e3&&doitVoir(left,Date.now()-lastPoll,localSp()))poll()}else if(!paused&&left<=0)advance()}
  if(st.over&&st.over.until<Date.now()){st.over=null;save()}tick()}
 setInterval(()=>{if(Date.now()-bouT>850)boucle()},1000);
 

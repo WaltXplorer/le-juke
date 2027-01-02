@@ -19,8 +19,8 @@ async function importeTout(){if(enImport)return;enImport=true;let bilan='';while
   if(p){const k=fusionne(p,n);bilan=`« ${p.name} » est à jour${k?' : '+s_(k,'nouveau titre').replace('nouveau titres','nouveaux titres'):''}.`}else{p=mix({id:uid(),shuffle:true,...n,maj:Date.now()});delete p.total;st.playlists.unshift(p);const la=x=>st.playlists.some(y=>y.id===x&&y.from!=='demo');if(!st.def.pl.some(la))st.def.pl=[p.id];if(!la(st.fallback))st.fallback=p.id;bilan=`« ${n.name} » : ${n.tracks.length} titres ajoutés.`}
   if(!i.muet)importe='!'+bilan;if(i.lire)await CMD.lirePl(p.id)}catch(e){const p=i.vieux&&LISTE(i.vieux);if(p)p.maj=Date.now();if(!i.muet)importe='!'+e.message}
  imports.shift();save();draw()}enImport=false;const f=importe;setTimeout(()=>{if(importe===f&&!enImport){importe='';draw()}},8e3)}
-/* Les playlists importées se tiennent à jour toutes seules, une à la fois, toutes les 3 heures. */
-if(!TELE)setInterval(()=>{if(!st.opt.autoMaj||imports.length||!navigator.onLine)return;const p=st.playlists.find(p=>p.ref&&(p.from==='deezer'||tok)&&(p.maj||0)<Date.now()-108e5);if(p){imports.push({from:p.from,id:p.ref,vieux:p.id,muet:true});importeTout()}},6e5);
+/* Les playlists importées se tiennent à jour toutes seules, une à la fois, deux fois par jour. */
+if(!TELE)setInterval(()=>{if(!st.opt.autoMaj||imports.length||!navigator.onLine)return;const p=st.playlists.find(p=>p.ref&&(p.from==='deezer'||tok)&&(p.maj||0)<Date.now()-432e5);if(p&&(p.from==='deezer'||!bloc())){imports.push({from:p.from,id:p.ref,vieux:p.id,muet:true});importeTout()}},6e5);
 /* Joue un morceau tout de suite. Si on en touche plusieurs d'affilée, seul le dernier compte. */
 async function joueTout(t,src){const k=key(t),n=++ordre;if(banned(t))throw Error('Ce morceau est interdit.');if(sec.on){if(!sec.essai)throw Error('Internet est coupé. La musique de secours joue en attendant.');await secFin(false)}for(let i=0;busy&&i<40;i++)await dors(150);if(n!==ordre)return;st.file=st.file.filter(f=>key(f.t)!==k);st.sugs=st.sugs.filter(s=>key(s.t)!==k);if(!running){running=true;wake()}if(st.lock&&!st.lock.queued)libereVerrou();err=errC='';await advance({t,who:'',src});if(err)throw Object.assign(Error(err),{code:errC})}
 /* Une lecture lancée à la main dure jusqu'au prochain créneau prévu, ou un jour entier. */
@@ -28,7 +28,7 @@ const finMoment=()=>{const s=t=>st.slots.find(s=>slotOn(s,new Date(t)))?.id,d=Ma
 const INVITE={
  etat(){},
  async cherche(q){return retient(await search(texte(q,80))).slice(0,25)},
- async suggere(x,who,qui){const t=T(x);if(reel())try{await resolve(t)}catch(e){throw Error(e.nomatch?'Ce morceau n’est pas disponible sur nos comptes. Choisis-en un autre.':e.message)}const m=suggest(t,texte(who,20),qui),n=/^C’est ajouté|^Suggestion envoyée/.test(m);return{id:n?st.sugs.at(-1).id:'',ok:/^C’est ajouté|^Suggestion envoyée|^\+1/.test(m),m,at:quand(t),attente:st.opt.moderate}},
+ async suggere(x,who,qui){const t=T(x);if(reel())try{await resolve(t)}catch(e){if(!e.bloc)throw Error(e.nomatch?'Ce morceau n’est pas disponible sur nos comptes. Choisis-en un autre.':e.message)}const m=suggest(t,texte(who,20),qui),n=/^C’est ajouté|^Suggestion envoyée/.test(m);return{id:n?st.sugs.at(-1).id:'',ok:/^C’est ajouté|^Suggestion envoyée|^\+1/.test(m),m,at:quand(t),attente:st.opt.moderate}},
  /* Juste après l'ajout, on peut signer ou se raviser. Seulement pour ses propres chansons. */
  signe(id,nom,qui){const s=SUG(id);if(s&&(s.qui||'ici')===(qui||'ici'))s.who=texte(nom,20)},
  passe(qui){return passeVote(qui||'ici')},
@@ -36,7 +36,7 @@ const INVITE={
  voteSug(id,qui){const s=SUG(id);if(!s||!st.opt.votes)throw Error('Cette chanson n’est plus dans la liste.');const m=vote(s,qui);return{ok:m[0]==='+',m,at:quand(s.t)}},
  votePl(x,qui){if(!st.opt.votes)throw Error('Les votes sont coupés.');const t=T(x),m=votePl(t,qui);return{ok:m[0]==='+',m,at:quand(t)}}};
 const CMD={...INVITE,
- async lecture(q){if(q==='start'||(q==='toggle'&&!running))await start();else if(q==='toggle')await toggle();else if(q==='skip')await advance();if(err)throw Object.assign(Error(err),{code:errC})},
+ async lecture(q){if(q==='start'||(q==='toggle'&&!running))await start();else if(q==='toggle')await toggle();else if(q==='skip'){for(let i=0;busy&&i<25;i++)await dors(150);await advance()}if(err)throw Object.assign(Error(err),{code:errC})},
  async volume(p,fin){muet_=null;p=Math.max(0,Math.min(100,Math.round(+p)||0));if(st.device==='sdk'){NATIF?.regleVolume?.(p);if(fin&&NATIF?.volume){await dors(350);if(Math.abs(NATIF.volume()-p)>12)throw Error('Cette tablette refuse le réglage à distance. Utilise ses boutons de volume.')}}else{extVol=p;await api('PUT','/me/player/volume'+await dev()+'&volume_percent='+p)}},
  async regle(type,mode,x,artiste){if(!['artist','track'].includes(type)||!['ban','prio'].includes(mode))return;addRule(type,mode,x?T(x):null,artiste?texte(artiste,80):undefined);await sauteInterdit()},
  regleDel(id){st.rules=st.rules.filter(r=>r.id!==id)},
@@ -101,7 +101,7 @@ const parts={};let vers=Date.now();
 function morceaux(vues){if(sale){sale=false;for(const k of DIRECT){const j=JSON.stringify(st[k]??null);if(parts[k]?.j!==j)parts[k]={j,v:++vers}}}
  const s={};for(const k of DIRECT)if(!(vues>=parts[k].v))s[k]=JSON.parse(parts[k].j);return{v:vers,s}}
 const nomIci=()=>NATIF?.nom?.()||NATIF?.modele?.()||'Cette tablette';
-const vivant=admin=>({muet:muet_!=null,assoc:st.app.length>0,pv:passeN(),sec:sec.on,...(admin&&{undo:dernier()?.label||'',device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
+const vivant=admin=>({bloc:bloc(),muet:muet_!=null,assoc:st.app.length>0,pv:passeN(),sec:sec.on,...(admin&&{undo:dernier()?.label||'',device:st.device,sortie:st.sortie}),jid:NATIF?.carte?.()||'',running,paused,pos:progress(),err,reel:reel(),tok:!!tok,deezer:deezerOK(),pin:!!st.pin,vol:st.device==='sdk'?NATIF?.volume?.()??null:extVol,importe,nom:nomIci(),h:Date.now()});
 const essais={};
 /* Appelée par la partie Android pour chaque requête. Répond toujours, même en cas d'erreur. */
 const relies={},combien=()=>Object.values(relies).filter(t=>t>Date.now()-3e4).length;
